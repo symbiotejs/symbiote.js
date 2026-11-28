@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { useLocalExampleModules } from '../helpers/html-app-example.js';
+import { exampleAppData, useLocalExampleModules } from '../helpers/html-app-example.js';
 
 test.beforeEach(async ({
   page,
@@ -37,10 +37,11 @@ test('Collections loads external JSON and saves edits in local storage without a
       status: 404,
     });
   });
-  await page.route('**/assets/tasks.json', (route) => {
+  await page.route('**/assets/data/app.json', (route) => {
     sourceRequests++;
     return route.fulfill({
       json: {
+        ...exampleAppData(),
         tasks: [
           record,
         ],

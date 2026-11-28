@@ -3,6 +3,7 @@ import { fetchSource, parseResponseJSON, requestLimits, sourceURL, SourceError }
 import { fragmentSource } from './fragment-source.js';
 import { storageSignals } from './context-storage.js';
 import { recordData, validateJSON } from './collection-data.js';
+import { rememberDefaults } from './initial-data.js';
 
 let requestKeys = Object.freeze([
   'loading',
@@ -237,6 +238,7 @@ export class ContextRequests {
         };
       }
       this.owner.contextData.validate(data);
+      rememberDefaults(this.owner.localCtx, data);
       /** @type {Record<string, unknown>} */
       let accepted = {};
       let retained = [];

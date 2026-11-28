@@ -1,0 +1,32 @@
+{
+  "tasks": [],
+  "draft": {
+    "title": "",
+    "note": "",
+    "done": false,
+    "pinned": false
+  },
+  "settings": {
+    "title": "Project board",
+    "dark": false,
+    "showCounts": true
+  },
+  "filter": {},
+  "allFilter": {},
+  "activeFilter": {
+    "done": false
+  },
+  "completedFilter": {
+    "done": true
+  },
+  "completePatch": {
+    "done": true
+  },
+  "sort": {
+    "field": "title",
+    "direction": "asc"
+  },
+  "query": "",
+  "shown": 0,
+  "total": 0
+}

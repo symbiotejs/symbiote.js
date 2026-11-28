@@ -1,0 +1,11 @@
+<section class="stack spacious">
+  <p class="section-intro"><code>sym-import</code> fetches trusted authored HTML, initializes its components and bindings, and resolves relative URLs against the fragment. Every feature section in this app uses it. The nested fragment below edits the surrounding preferences context.</p>
+  <div class="panel stack">
+    <h2>Imported fragment with outgoing binding</h2>
+    <sym-import src="./guide.html">
+      <p bind="hidden: !+loading">Loading fragment...</p>
+      <p class="error" bind="textContent: +loadErrorMessage"></p>
+    </sym-import>
+  </div>
+  <sym-conditional when="PREFERENCES/showCounts" is="true"><p class="notice">Task counts are enabled in the Collections section.</p></sym-conditional>
+</section>

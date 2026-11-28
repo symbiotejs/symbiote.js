@@ -1,0 +1,46 @@
+<section class="stack spacious">
+  <p class="section-intro"><code>show</code> and <code>hide</code> retain the same DOM and input drafts. <code>dom-add</code> and <code>dom-remove</code> dispose inactive content; returning creates fresh controls. Boolean <code>is="true"</code> is typed, while other literal comparisons are strings.</p>
+  <sym-context ctx="CONDITIONS">
+    <script type="application/json">{"open": true, "status": "review"}</script>
+    <div class="panel toolbar condition-controls">
+      <button
+        type="button"
+        class="primary"
+        toolname="toggle_conditional_content"
+        tooldescription="Toggle the open flag used by the show, hide, dom-add, and dom-remove examples."
+        bind="onclick: [toggle]open">Toggle open</button>
+      <label class="inline-field">Status<select
+        toolname="set_content_status"
+        tooldescription="Set the conditional content status to review or published."
+        bind="value: status; onchange: [pub-to]status"><option>review</option><option>published</option></select></label>
+      <sym-conditional when="CONDITIONS/status" is="published"><span class="status">Published status matched.</span></sym-conditional>
+    </div>
+    <div class="demo-columns">
+      <div class="panel stack compact">
+        <h2>show</h2>
+        <sym-conditional when="CONDITIONS/open" is="true"><input placeholder="Kept while hidden"></sym-conditional>
+      </div>
+      <div class="panel stack compact">
+        <h2>hide</h2>
+        <sym-conditional
+          when="CONDITIONS/open"
+          is="true"
+          behavior="hide"><input placeholder="Kept in the inverse view"></sym-conditional>
+      </div>
+      <div class="panel stack compact">
+        <h2>dom-add</h2>
+        <sym-conditional
+          when="CONDITIONS/open"
+          is="true"
+          behavior="dom-add"><input placeholder="Fresh after remount"></sym-conditional>
+      </div>
+      <div class="panel stack compact">
+        <h2>dom-remove</h2>
+        <sym-conditional
+          when="CONDITIONS/open"
+          is="true"
+          behavior="dom-remove"><input placeholder="Fresh in the inverse view"></sym-conditional>
+      </div>
+    </div>
+  </sym-context>
+</section>

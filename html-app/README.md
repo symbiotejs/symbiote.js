@@ -83,9 +83,9 @@ Forms with native declarative WebMCP support own their submission tools; Symbiot
 ## Examples
 
 - [todo-ref.html](./examples/todo-ref.html): a compact, unstyled Todo with creation, editing, completion and removal.
-- [full-app.html](./examples/full-app.html): a styled feature guide. Its navigation loads external sections, each with a short explanation and a working demonstration of state, actions, collections, templates, conditions, imports, requests, storage or routing. Styling uses the [Tailwind Play CDN](https://tailwindcss.com/docs/installation/play-cdn); application behavior remains HTML and JSON.
+- [full-app.html](./examples/full-app.html): a styled feature guide. Its navigation loads external sections, each with a short explanation and a working demonstration of state, actions, collections, templates, conditions, imports, requests, storage or routing. Styling uses the local [page.css](./examples/assets/css/page.css) stylesheet; application behavior remains HTML and JSON.
 
-Serve the examples with a static HTTP server. The guide loads initial tasks from `examples/assets/tasks.json`; Collections includes JSON source loading, editing, local saving and restoring in one view. Reload JSON replaces the current list; Restore saved tasks returns to the last browser save. Saved browser data takes precedence over the JSON defaults. Feature sections, the nested import fragment and sample JSON live in `examples/assets/`.
+Serve the examples with a static HTTP server. The guide loads its shared `APP` context from [app.json](./examples/assets/data/app.json) through a reactive `src` attribute binding. The context stays mounted while feature sections change. Its controls mount after the JSON defaults arrive; Collections includes JSON source loading, editing, local saving and restoring in one view. Reload JSON replaces the current list; Restore saved tasks returns to the last browser save. Saved browser data takes precedence over the JSON defaults. Feature sections and the nested import fragment live in `examples/assets/html/`; sample JSON lives in `examples/assets/data/`.
 
 Use Send tasks in JSON requests with an HTTP endpoint that accepts the configured method and JSON document. Collections saves in the browser and does not require a write endpoint.
 
@@ -173,7 +173,7 @@ Declare the destination fields in their owning context first. `pub-map` publishe
 - Declare the referenced properties in an owning context. `data` is a writable array reference, not a URL. The derived view properties are `items`, `count`, `totalCount` and `empty`.
 - Optional `filter` references a record of scalar field/value pairs, matched with typed AND equality. Optional `search` references a string and requires comma-separated `search-fields`. Optional `sort` references `{"field":"title","direction":"asc"}` or `desc`. Filtering, search and sorting never replace the source array.
 - Render `items` with native Itemize and an authored template or registered foundation item component. Keyed reconciliation preserves each record's element and focus. No item controls, wrappers or styles are imposed.
-- `[append]REF` and `[prepend]REF` clone the record referenced by `action-data` and insert it at the end or beginning of the source array, generating a missing ID. A form applies native validation and flushes pending field publications first. Optional `action-reset="APP/draft"` restores that property's authored JSON default only after success; invalid or failed operations retain the draft. Filtering and sorting still determine the displayed order.
+- `[append]REF` and `[prepend]REF` clone the record referenced by `action-data` and insert it at the end or beginning of the source array, generating a missing ID. A form applies native validation and flushes pending field publications first. Optional `action-reset="APP/draft"` restores that property's initial JSON default only after success (inline defaults take precedence over source defaults); invalid or failed operations retain the draft. Filtering and sorting still determine the displayed order.
 
 ```html
 <sym-context bind="$: APP/draft" pub-to="APP/draft">
@@ -298,6 +298,7 @@ Register an autonomous custom element from a direct template or a native `use-te
 
 - `src` automatically loads a JSON object with GET. `[load]APP` refreshes the named provider explicitly. Named references can bind before fetched fields arrive; use named references for source-only properties because pop-up lookup requires a declared ancestor field.
 - Inline JSON initializes defaults. Fetched values merge through native `$` and override unchanged defaults; omitted fields remain. Incoming object-binding keys, published edits and pending debounced edits stay authoritative. A successful `load` event reports `applied` and `retained` field names in its detail.
+- A provider can load its entire initial state through `src`. For `action-reset`, the first validated source value supplies a property's default when no inline default exists. Mount controls that require those fields after the data arrives, as in the feature guide.
 - A `[load]APP` control with `action-overwrite` explicitly replaces prior edited or restored fields with JSON source values. Incoming bound fields and edits made after the request starts remain protected. It does not change the browser save; fetch or validation failures leave the current data intact.
 - `sync` alone never writes. `[sync]APP` clones the provider's public JSON data and sends PUT. `sync-method="POST"` or `PATCH` selects an existing endpoint contract. A 204 response or valid JSON acknowledges the submitted snapshot; response data is not merged into newer local edits.
 - `sync-keys` selects comma-separated public fields. Omit it to save JSON fields supplied by defaults, fetched data, incoming merges or authored edits. Prefer an explicit selection when UI state shares the provider. Handler functions, descriptors, computed values and request metadata are excluded; invalid selected data fails before a request is sent.
@@ -310,10 +311,10 @@ Register an autonomous custom element from a direct template or a native `use-te
 
 ## HTML fragments
 
-[The full app](./examples/full-app.html) imports every feature section on navigation. Its HTML imports section also loads a [nested fragment](./examples/assets/guide.html), whose control publishes back to the surrounding preferences context. It also restores selected browser data independently of the API.
+[The full app](./examples/full-app.html) imports every feature section on navigation. Its HTML imports section also loads a [nested fragment](./examples/assets/html/guide.html), whose control publishes back to the surrounding preferences context. It also restores selected browser data independently of the API.
 
 ```html
-<sym-import src="./examples/assets/guide.html">
+<sym-import src="./examples/assets/html/guide.html">
   <p>Loading guide...</p>
 </sym-import>
 ```
@@ -391,6 +392,6 @@ Use the native SSR lifecycle serially within a process; it owns global DOM state
 
 ## CSP and template trust
 
-The foundation does not evaluate expressions or require inline executable scripts. Serve modules from origins allowed by `script-src` and data/fragments from origins allowed by `connect-src`. Inline `application/json` is inert data. A strict policy can omit both `unsafe-eval` and `unsafe-inline`; server-rendered styles need the native SSR nonce option. The Tailwind browser CDN in the styled example is for demonstration and has its own CSP requirements; use a static stylesheet under a production policy.
+The foundation does not evaluate expressions or require inline executable scripts. Serve modules from origins allowed by `script-src` and data/fragments from origins allowed by `connect-src`. Inline `application/json` is inert data. A strict policy can omit both `unsafe-eval` and `unsafe-inline`; server-rendered styles need the native SSR nonce option. The styled example loads a static local stylesheet; allow its origin in `style-src`.
 
 Imported HTML is trusted application code, including its bindings, custom elements and actions. Executable scripts, native event attributes and executable URLs are rejected, but these checks do not sanitize arbitrary third-party content. Render untrusted text through `textContent`. Keep the [core security contract](../docs/security.md), including Trusted Types, when integrating with a host. Verify the foundation's HTML parsing paths against your host's Trusted Types policy.

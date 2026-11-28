@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { useLocalExampleModules } from '../helpers/html-app-example.js';
+import { exampleAppData, useLocalExampleModules } from '../helpers/html-app-example.js';
 
 let routes = {
   tasks: {
@@ -456,8 +456,9 @@ test('the feature guide shares collection data and persisted preferences across 
   page,
 }) => {
   await useLocalExampleModules(page);
-  await page.route('**/assets/tasks.json', (route) => route.fulfill({
+  await page.route('**/assets/data/app.json', (route) => route.fulfill({
     json: {
+      ...exampleAppData(),
       tasks: [],
     },
   }));

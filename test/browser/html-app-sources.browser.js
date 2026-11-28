@@ -64,6 +64,32 @@ test('source-only named fields reach earlier consumers, collections and conditio
   expect(await status(page, 'savedRevision')).toBeNull();
 });
 
+test('source-only JSON supplies independent defaults for form draft resets', async ({ page }) => {
+  let errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/defaults', (route) => route.fulfill({
+    json: { tasks: [], draft: { title: 'Seed' } },
+  }));
+  await mount(page, '<sym-context ctx="REMOTE" src="/api/defaults">'
+    + '<sym-conditional when="REMOTE/draft" behavior="dom-add">'
+    + '<sym-context bind="$: REMOTE/draft" pub-to="REMOTE/draft">'
+    + '<form action-data="REMOTE/draft" action-reset="REMOTE/draft" bind="onsubmit: [append]REMOTE/tasks">'
+    + '<input aria-label="Draft title" required bind="value: title; oninput: [pub-to]title">'
+    + '<button>Add</button></form></sym-context></sym-conditional></sym-context>');
+  let title = page.getByRole('textbox', { name: 'Draft title' });
+  await expect(title).toHaveValue('Seed');
+  for (let value of ['First task', 'Second task']) {
+    await title.fill(value);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(title).toHaveValue('Seed');
+  }
+  expect(await page.evaluate(() => {
+    let owner = document.querySelector('sym-context[ctx="REMOTE"]');
+    return { titles: owner.$.tasks.map((task) => task.title), draft: owner.$.draft };
+  })).toEqual({ titles: ['First task', 'Second task'], draft: { title: 'Seed' } });
+  expect(errors).toEqual([]);
+});
+
 test('GET merges defaults while preserving user edits and incoming object fields', async ({
   page,
 }) => {

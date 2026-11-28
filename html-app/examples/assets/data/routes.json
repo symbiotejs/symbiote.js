@@ -2,55 +2,55 @@
   "routes": {
     "state": {
       "href": "?state",
-      "src": "./assets/state.html",
+      "src": "./assets/html/state.html",
       "title": "State & bindings",
       "default": true
     },
     "actions": {
       "href": "?actions",
-      "src": "./assets/actions.html",
+      "src": "./assets/html/actions.html",
       "title": "Actions & forms"
     },
     "collections": {
       "href": "?collections",
-      "src": "./assets/collections.html",
+      "src": "./assets/html/collections.html",
       "title": "Collections"
     },
     "components": {
       "href": "?components",
-      "src": "./assets/components.html",
+      "src": "./assets/html/components.html",
       "title": "Components"
     },
     "conditional": {
       "href": "?conditional",
-      "src": "./assets/conditional.html",
+      "src": "./assets/html/conditional.html",
       "title": "Conditional content"
     },
     "imports": {
       "href": "?imports",
-      "src": "./assets/imports.html",
+      "src": "./assets/html/imports.html",
       "title": "HTML imports"
     },
     "data": {
       "href": "?data",
-      "src": "./assets/data.html",
+      "src": "./assets/html/data.html",
       "title": "JSON requests"
     },
     "storage": {
       "href": "?storage",
-      "src": "./assets/storage.html",
+      "src": "./assets/html/storage.html",
       "title": "Browser storage"
     },
     "routing": {
       "href": "?routing",
-      "src": "./assets/routing.html",
+      "src": "./assets/html/routing.html",
       "title": "Routing",
       "source": "direct",
       "tab": "example"
     },
     "notFound": {
       "href": "?notFound",
-      "src": "./assets/not-found.html",
+      "src": "./assets/html/not-found.html",
       "title": "Page not found",
       "error": true
     }

@@ -11,7 +11,7 @@ const mime = {
   '.css': 'text/css',
   '.json': 'application/json',
 };
-let tasks = JSON.parse(await readFile(resolve(root, 'html-app/examples/assets/tasks.json'), 'utf8')).tasks;
+let tasks = JSON.parse(await readFile(resolve(root, 'html-app/examples/assets/data/tasks.json'), 'utf8')).tasks;
 
 const server = createServer(async (req, res) => {
   let pathname;

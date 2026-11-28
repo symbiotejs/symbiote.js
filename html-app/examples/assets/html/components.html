@@ -1,0 +1,29 @@
+<section class="stack spacious">
+  <p class="section-intro"><code>sym-component reg</code> registers an authored template as a custom element. Each instance gets independent JSON defaults and local state. The declaration and ordinary components both accept native <code>use-template</code> references.</p>
+  <div class="demo-columns">
+    <feature-note class="panel">
+      <script type="application/json">{"title": "First instance", "message": "This instance owns its expanded state."}</script>
+    </feature-note>
+    <feature-note class="panel">
+      <script type="application/json">{"title": "Second instance", "message": "Opening the other instance does not change this one."}</script>
+    </feature-note>
+  </div>
+  <sym-component use-template="#notice-template"></sym-component>
+</section>
+
+<sym-component reg="feature-note" use-template="#feature-note-template"></sym-component>
+<template id="feature-note-template">
+  <script type="application/json">{"title": "Note", "message": "", "expanded": false}</script>
+  <div class="stack">
+    <h2>{{title}}</h2>
+    <button
+      type="button"
+      toolname="toggle_component_details"
+      tooldescription="Show or hide the details for this component instance."
+      bind="onclick: [toggle]expanded">Toggle details</button>
+    <sym-conditional when="^expanded"><p class="note">{{^message}}</p></sym-conditional>
+  </div>
+</template>
+<template id="notice-template">
+  <div class="panel note">This notice uses an extracted template without registering another tag.</div>
+</template>

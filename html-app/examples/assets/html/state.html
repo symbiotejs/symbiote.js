@@ -1,0 +1,40 @@
+<section class="stack spacious">
+  <p class="section-intro">A context owns JSON data. Native <code>bind="$: ..."</code> supplies an object to a child; <code>pub-to</code> writes edits back. <code>pub-map</code> publishes several local properties to named destinations.</p>
+  <sym-context ctx="PROFILE">
+    <script type="application/json">
+      {"person": {"name": "Alex", "role": "Designer"}, "namePreview": "", "rolePreview": ""}
+    </script>
+    <div class="demo-columns">
+      <sym-context
+        bind="$: PROFILE/person"
+        pub-to="PROFILE/person"
+        pub-map="PROFILE/namePreview: name; PROFILE/rolePreview: role">
+        <div class="panel stack">
+          <h2>Edit the child context</h2>
+          <label>Name<input
+            toolname="edit_profile_name"
+            tooldescription="Edit the person's name and publish it to the parent profile and preview."
+            bind="value: name; oninput: [pub-to]name"></label>
+          <label>Role<select
+            toolname="set_profile_role"
+            tooldescription="Select the person's role and publish it to the parent profile and preview."
+            bind="value: role; onchange: [pub-to]role">
+            <option>Designer</option><option>Developer</option><option>Reviewer</option>
+          </select></label>
+        </div>
+      </sym-context>
+      <div class="panel stack spacious">
+        <h2>Parent object and outgoing fields</h2>
+        <sym-context bind="$: PROFILE/person">
+          <p class="section-title">{{name}}</p>
+          <p class="muted">{{role}}</p>
+        </sym-context>
+        <p class="published-fields">Published with <code>pub-map</code>: {{PROFILE/namePreview}} / {{PROFILE/rolePreview}}</p>
+      </div>
+    </div>
+  </sym-context>
+  <sym-component process-inner-html="false">
+    <pre class="panel code-sample"><code>&lt;p&gt;{{name}}&lt;/p&gt;</code></pre>
+  </sym-component>
+  <p class="note"><code>process-inner-html="false"</code> keeps the code sample literal; nested components can still process their own content.</p>
+</section>

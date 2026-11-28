@@ -15,8 +15,14 @@
     </script>
     <h1>Todo</h1>
     <sym-context bind="$: APP/draft" pub-to="APP/draft">
-      <form action-data="APP/draft" action-reset="APP/draft" bind="onsubmit: [append]APP/tasks">
-        <input placeholder="New task" required bind="value: title; oninput: [pub-to]title">
+      <form
+        action-data="APP/draft"
+        action-reset="APP/draft"
+        bind="onsubmit: [append]APP/tasks">
+        <input
+          placeholder="New task"
+          required
+          bind="value: title; oninput: [pub-to]title">
         <button>Add task</button>
       </form>
     </sym-context>

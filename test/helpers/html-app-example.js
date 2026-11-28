@@ -1,3 +1,11 @@
+import { readFileSync } from 'node:fs';
+
+let appDefaults = JSON.parse(readFileSync(new URL('../../html-app/examples/assets/data/app.json', import.meta.url), 'utf8'));
+
+export function exampleAppData() {
+  return structuredClone(appDefaults);
+}
+
 /**
  * Exercise CDN-loaded examples with this checkout's modules and no external requests.
  * @param {import('@playwright/test').Page} page

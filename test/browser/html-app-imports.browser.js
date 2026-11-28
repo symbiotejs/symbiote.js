@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { useLocalExampleModules } from '../helpers/html-app-example.js';
+import { exampleAppData, useLocalExampleModules } from '../helpers/html-app-example.js';
 
 test.beforeEach(async ({
   page,
@@ -221,8 +221,9 @@ test('the full app imports live controls and restores selected browser data', as
   page,
 }) => {
   await useLocalExampleModules(page);
-  await page.route('**/assets/tasks.json', (route) => route.fulfill({
+  await page.route('**/assets/data/app.json', (route) => route.fulfill({
     json: {
+      ...exampleAppData(),
       tasks: [],
     },
   }));

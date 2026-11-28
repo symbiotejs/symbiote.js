@@ -1,0 +1,39 @@
+<section class="stack spacious">
+  <p class="section-intro">The shell's <code>sym-router</code> configures native AppRouter and publishes route, title and URL options. <code>[navigate]</code> works on controls and explicitly bound links. Browser Back/Forward keeps working. There is one application router; views compose existing imports and conditionals.</p>
+  <sym-context ctx="ROUTE_DEMO">
+    <script type="application/json">{"parameters": {"source": "button", "tab": "example"}}</script>
+    <div class="panel stack">
+      <h2>URL-driven tabs</h2>
+      <sym-context bind="$: ROUTER/+params">
+        <nav class="tabs" bind="@data-tab: tab">
+          <button
+            class="tab-link"
+            type="button"
+            value="routing"
+            toolname="open_routing_example"
+            tooldescription="Open the routing example tab with the button's URL parameters."
+            action-data="ROUTE_DEMO/parameters"
+            bind="onclick: [navigate]ROUTER">Example</button>
+          <a
+            class="tab-link"
+            href="../../full-app.html?routing&amp;source=link&amp;tab=details"
+            toolname="open_routing_details"
+            tooldescription="Open the routing details tab through its query-string link."
+            bind="onclick: [navigate]ROUTER">Details</a>
+        </nav>
+        <div class="tab-content stack compact">
+          <p class="route-details">Source: <strong>{{source}}</strong> / selected tab: <strong>{{tab}}</strong></p>
+          <sym-conditional when="^tab" is="example">
+            <p>Example view selected. Choose Details to switch tabs through a link.</p>
+          </sym-conditional>
+          <sym-conditional when="^tab" is="details">
+            <p>Details view selected. Choose Example to switch tabs through a button.</p>
+          </sym-conditional>
+        </div>
+      </sym-context>
+      <p class="route-details">Route: {{ROUTER/route}} / title: {{ROUTER/title}}</p>
+      <p class="note">The tabs navigate with <code>[navigate]ROUTER</code>; <code>bind="$: ROUTER/+params"</code> consumes the selected tab from the URL. Route metadata supplies defaults. Reload and Back/Forward preserve the selection.</p>
+    </div>
+  </sym-context>
+  <p class="note">For path URLs, give every route a pattern such as <code>/tasks/:id</code> and configure the host's SPA fallback. This static example uses query routes.</p>
+</section>

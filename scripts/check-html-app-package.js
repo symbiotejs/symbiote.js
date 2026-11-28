@@ -44,7 +44,7 @@ try {
     await readFile(resolve(installed, manifest.exports[entry].default));
     await readFile(resolve(installed, manifest.exports[entry].types));
   }
-  let routes = JSON.parse(await readFile(join(installed, 'html-app/examples/assets/routes.json'), 'utf8'));
+  let routes = JSON.parse(await readFile(join(installed, 'html-app/examples/assets/data/routes.json'), 'utf8'));
   for (let route of Object.values(routes.routes)) {
     await readFile(resolve(installed, 'html-app/examples', route.src));
   }

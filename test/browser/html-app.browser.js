@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { useLocalExampleModules } from '../helpers/html-app-example.js';
+import { exampleAppData, useLocalExampleModules } from '../helpers/html-app-example.js';
 
 test.beforeEach(async ({
   page,
@@ -211,8 +211,9 @@ test('the full guide loads every authored feature section and keeps context clea
   let errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await useLocalExampleModules(page);
-  await page.route('**/assets/tasks.json', (route) => route.fulfill({
+  await page.route('**/assets/data/app.json', (route) => route.fulfill({
     json: {
+      ...exampleAppData(),
       tasks: [],
     },
   }));
@@ -226,7 +227,7 @@ test('the full guide loads every authored feature section and keeps context clea
   for (let link of links) {
     await page.locator('aside nav a[href="' + link.href + '"]').click();
     await expect(page.locator('h1')).toHaveText(link.title);
-    await expect(page.locator('main sym-import').first()).toHaveAttribute('src', './assets/' + link.route + '.html');
+    await expect(page.locator('main sym-import').first()).toHaveAttribute('src', './assets/html/' + link.route + '.html');
     await expect.poll(() => page.evaluate(() => {
       let host = document.querySelector('main sym-import');
       return host?.connectedOnce && !host.$['+loading'] && host.querySelector('section') !== null;
@@ -266,8 +267,9 @@ test('feature routing keeps URL input separate from shared configuration', async
   page,
 }) => {
   await useLocalExampleModules(page);
-  await page.route('**/assets/tasks.json', (route) => route.fulfill({
+  await page.route('**/assets/data/app.json', (route) => route.fulfill({
     json: {
+      ...exampleAppData(),
       tasks: [],
     },
   }));
@@ -288,7 +290,7 @@ test('feature routing keeps URL input separate from shared configuration', async
       ].some((key) => Object.hasOwn(document.querySelector('sym-router').$['+params'], key)),
     };
   })).toEqual({
-    source: './assets/tasks.json',
+    source: './assets/data/app.json',
     query: '',
     unsafeParams: false,
   });
