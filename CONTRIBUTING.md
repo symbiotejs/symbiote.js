@@ -19,7 +19,9 @@ Run commands from the repository root.
 
 ### Validation
 
-Run `npm run test:setup` once to install Chromium, Firefox, WebKit, their supported platform dependencies, and the Puppeteer browser. `npm test` is the complete test entry point used by CI: it generates/checks types, runs all Node tests, all Chromium tests, HTML-app tests in Firefox and WebKit, native WebMCP checks, and the isolated package-consumer check. The workflow stops at the first failed stage. Missing browsers report errors rather than silently skipping coverage.
+Run `npm run test:setup` on a fresh machine to install browser system dependencies and browsers. The browser test commands also install the versions required by the currently installed Playwright or Puppeteer before starting tests, reusing cached binaries. After updating npm dependencies, run the tests as usual; a newly required browser downloads automatically. Downloads require network access when the matching browser is absent. Direct `node --test` or `playwright test` invocations bypass this setup.
+
+`npm test` is the complete test entry point used by CI: it generates/checks types, runs all Node tests, all Chromium tests, HTML-app tests in Firefox and WebKit, native WebMCP checks, and the isolated package-consumer check. The workflow stops at the first failed stage. Browser installation failures stop the command before tests start rather than cancelling every test in the suite.
 
 For focused checks, `npm run test:html-app` selects HTML-app tests across all three engines. Use `-- --project=webkit` to select one engine.
 
