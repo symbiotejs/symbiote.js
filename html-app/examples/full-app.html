@@ -18,28 +18,29 @@
       sync-keys="tasks"
       storage-key="html-app-workspace"
       storage-keys="tasks,settings,sort"
-      bind="@src: ENDPOINTS/source; @sync: ENDPOINTS/destination; @sync-method: ENDPOINTS/method">
+      bind="src: ENDPOINTS/source; sync: ENDPOINTS/destination; syncMethod: ENDPOINTS/method">
       <sym-conditional when="APP/draft" behavior="hide">
-        <p class="note" bind="hidden: !APP/+loading">Loading application...</p>
-        <p class="panel status error" bind="hidden: !APP/+loadError; textContent: APP/+loadErrorMessage"></p>
+        <p class="note" bind="hidden: !APP/loading">Loading application...</p>
+        <p class="panel status error" bind="hidden: !APP/loadError; textContent: APP/loadErrorMessage"></p>
       </sym-conditional>
       <sym-conditional when="APP/draft" behavior="dom-add">
         <sym-context
           ctx="PREFERENCES"
           bind="$: APP/settings"
           pub-to="APP/settings">
-          <div class="app-layout" bind="@data-dark: dark">
+          <div class="app-layout" bind="dataset.dark: dark">
             <aside class="app-sidebar">
               <p class="app-brand">HTML-app<span class="accent">.</span></p>
               <nav
                 class="app-nav"
                 itemize="ROUTER/routes"
-                bind="@data-route: ROUTER/route">
+                bind="dataset.route: ROUTER/route">
                 <template>
                   <a
                     class="nav-link"
+                    toolname=""
                     tooldescription="Open this feature section."
-                    bind="@toolname: _KEY_; @href: href; @hidden: !!error; onclick: [navigate]ROUTER">{{title}}</a>
+                    bind="attributes.toolname.value: _KEY_; href; hidden: !!error; onclick: [navigate]ROUTER">{{title}}</a>
                 </template>
               </nav>
               <div class="app-preferences">
@@ -68,11 +69,11 @@
       <a class="text-link" href="./todo-ref.html">Basic Todo</a>
     </header>
     <div class="app-content">
-      <p class="note" bind="hidden: !+loading">Loading routes...</p>
-      <p class="panel status error" bind="hidden: !+loadError; textContent: +loadErrorMessage"></p>
-      <sym-import bind="@src: ROUTER/+src">
-        <p class="note" bind="hidden: !+loading">Loading content...</p>
-        <p class="panel status error" bind="hidden: !+loadError; textContent: +loadErrorMessage"></p>
+      <p class="note" bind="hidden: !loading">Loading routes...</p>
+      <p class="panel status error" bind="hidden: !loadError; textContent: loadErrorMessage"></p>
+      <sym-import bind="src: ROUTER/src">
+        <p class="note" bind="hidden: !loading">Loading content...</p>
+        <p class="panel status error" bind="hidden: !loadError; textContent: loadErrorMessage"></p>
       </sym-import>
     </div>
   </template>

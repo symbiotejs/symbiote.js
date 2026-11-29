@@ -4,8 +4,8 @@
     <script type="application/json">{"parameters": {"source": "button", "tab": "example"}}</script>
     <div class="panel stack">
       <h2>URL-driven tabs</h2>
-      <sym-context bind="$: ROUTER/+params">
-        <nav class="tabs" bind="@data-tab: tab">
+      <sym-context bind="$: ROUTER/params">
+        <nav class="tabs" bind="dataset.tab: tab">
           <button
             class="tab-link"
             type="button"
@@ -32,7 +32,7 @@
         </div>
       </sym-context>
       <p class="route-details">Route: {{ROUTER/route}} / title: {{ROUTER/title}}</p>
-      <p class="note">The tabs navigate with <code>[navigate]ROUTER</code>; <code>bind="$: ROUTER/+params"</code> consumes the selected tab from the URL. Route metadata supplies defaults. Reload and Back/Forward preserve the selection.</p>
+      <p class="note">The tabs navigate with <code>[navigate]ROUTER</code>; <code>bind="$: ROUTER/params"</code> consumes the selected tab from the URL. Route metadata supplies defaults. Reload and Back/Forward preserve the selection.</p>
     </div>
   </sym-context>
   <p class="note">For path URLs, give every route a pattern such as <code>/tasks/:id</code> and configure the host's SPA fallback. This static example uses query routes.</p>

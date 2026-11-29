@@ -49,11 +49,18 @@ try {
     await readFile(resolve(installed, 'html-app/examples', route.src));
   }
   await writeFile(join(consumer, 'smoke.ts'),
-    "import { SymContext, SymCollection, SymRouter } from '@symbiotejs/symbiote/html-app';\n"
+    "import { SymContext, SymCollection, SymRouter, SymImport, SymConditional } from '@symbiotejs/symbiote/html-app';\n"
     + "import { SymContext as WebMCPContext, getActiveWebMCPTools, executeWebMCPTool } from '@symbiotejs/symbiote/html-app/webmcp';\n"
     + 'let context: SymContext = new SymContext();\n'
     + 'let collection: SymCollection = new SymCollection();\n'
     + 'let router: SymRouter = new SymRouter();\n'
+    + 'let importer: SymImport = new SymImport();\n'
+    + 'let condition: SymConditional = new SymConditional();\n'
+    + 'context.src = "/api/data"; context.syncMethod = "PATCH"; context.storageKey = "saved";\n'
+    + 'context.requestTimeout = 1000; context.maxBytes = null;\n'
+    + 'collection.data = "APP/items"; collection.searchFields = "title"; collection.pubMap = "APP/count: count";\n'
+    + 'router.src = "/routes.json"; importer.src = "/fragment.html";\n'
+    + 'condition.when = "APP/visible"; condition.isType = "string"; condition.behavior = "show";\n'
     + 'let webmcpContext: WebMCPContext = new WebMCPContext();\n'
     + 'void [context, collection, router, webmcpContext, getActiveWebMCPTools(), executeWebMCPTool("smoke")];\n');
   await run(process.execPath, [

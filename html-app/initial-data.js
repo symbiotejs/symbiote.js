@@ -1,5 +1,6 @@
 import { DICT } from '../core/dictionary.js';
 import { resolveTemplate } from '../core/resolveTemplate.js';
+import { publicState } from './public-state.js';
 
 /** @type {WeakMap<import('../core/PubSub.js').PubSub, Record<string, unknown>>} */
 export let initialDefaults = new WeakMap();
@@ -83,6 +84,6 @@ export function initialDataProcessor(root, owner) {
     key,
     value,
   ] of Object.entries(data)) {
-    owner.localCtx.add(key, value);
+    owner.localCtx.add(key, value, publicState(owner.localCtx, key) === false);
   }
 }

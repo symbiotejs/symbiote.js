@@ -1,10 +1,31 @@
 import BaseClass from './BaseClass.js';
+import { setAttributeValue } from './attributes.js';
 import { itemizeProcessor } from '../core/itemizeProcessor.js';
 import { collectionItemsProcessor } from './collection-items.js';
 import { dataReference, resolveData } from './action-data.js';
 import { projectCollection } from './collection-data.js';
 
 export class SymCollection extends BaseClass {
+  get data() { return this.getAttribute('data') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set data(value) { setAttributeValue(this, 'data', value); }
+
+  get filter() { return this.getAttribute('filter') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set filter(value) { setAttributeValue(this, 'filter', value); }
+
+  get search() { return this.getAttribute('search') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set search(value) { setAttributeValue(this, 'search', value); }
+
+  get searchFields() { return this.getAttribute('search-fields') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set searchFields(value) { setAttributeValue(this, 'search-fields', value); }
+
+  get sort() { return this.getAttribute('sort') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set sort(value) { setAttributeValue(this, 'sort', value); }
+
   static observedAttributes = [
     ...BaseClass.observedAttributes,
     'data',

@@ -1,9 +1,22 @@
 import BaseClass from './BaseClass.js';
+import { setAttributeValue } from './attributes.js';
 import { FragmentContent, disposeContent } from './fragment-content.js';
 import { fragmentSources, fragmentTemplate, importSource } from './fragment-source.js';
 import { fetchSource, requestLimits, SourceError } from './fetch-source.js';
 
 export class SymImport extends BaseClass {
+  get src() { return this.getAttribute('src') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set src(value) { setAttributeValue(this, 'src', value); }
+
+  get requestTimeout() { return this.getAttribute('request-timeout') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set requestTimeout(value) { setAttributeValue(this, 'request-timeout', value); }
+
+  get maxBytes() { return this.getAttribute('max-bytes') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set maxBytes(value) { setAttributeValue(this, 'max-bytes', value); }
+
   static observedAttributes = [
     ...BaseClass.observedAttributes,
     'src',
@@ -41,6 +54,7 @@ export class SymImport extends BaseClass {
       'loadErrorMessage',
     ]) {
       this.localCtx.add('+' + key, () => this.$.__htmlAppImport[key], true);
+      this.publicState.expose(key, '+' + key);
     }
     this.status(false);
   }

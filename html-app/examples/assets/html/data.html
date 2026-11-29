@@ -22,13 +22,13 @@
           type="button"
           toolname="reload_tasks"
           tooldescription="Load task data from the configured JSON source while preserving protected local edits."
-          bind="onclick: [load]APP; disabled: APP/+busy">Reload</button>
+          bind="onclick: [load]APP; disabled: APP/busy">Reload</button>
         <button
           type="button"
           class="primary"
           toolname="send_tasks"
           tooldescription="Send the task list to the configured HTTP endpoint using the selected request method."
-          bind="onclick: [sync]APP; disabled: APP/+busy">Send tasks</button>
+          bind="onclick: [sync]APP; disabled: APP/busy">Send tasks</button>
       </div>
       <p class="note">Sending requires a server that accepts the selected method. The checkout's development server provides an optional in-memory API at <code>/api/tasks</code>. Static hosting needs only the JSON source and browser storage.</p>
     </div>
@@ -38,12 +38,12 @@
         <p class="note">{{count}} shared task records</p>
         <ul class="record-list" itemize="items"><template><li>{{title}}</li></template></ul>
       </sym-collection>
-      <sym-conditional when="APP/+loading"><p class="status">Loading...</p></sym-conditional>
-      <sym-conditional when="APP/+saving"><p class="status">Saving...</p></sym-conditional>
-      <sym-conditional when="APP/+dirty"><p class="status warning">Task changes have not been sent.</p></sym-conditional>
-      <p class="note">Revision {{APP/+revision}} / acknowledged {{APP/+savedRevision}}</p>
-      <sym-conditional when="APP/+loadError"><p class="status error" bind="textContent: APP/+loadErrorMessage"></p></sym-conditional>
-      <sym-conditional when="APP/+syncError"><p class="status error" bind="textContent: APP/+syncErrorMessage"></p></sym-conditional>
+      <sym-conditional when="APP/loading"><p class="status">Loading...</p></sym-conditional>
+      <sym-conditional when="APP/saving"><p class="status">Saving...</p></sym-conditional>
+      <sym-conditional when="APP/dirty"><p class="status warning">Task changes have not been sent.</p></sym-conditional>
+      <p class="note">Revision {{APP/revision}} / acknowledged {{APP/savedRevision}}</p>
+      <sym-conditional when="APP/loadError"><p class="status error" bind="textContent: APP/loadErrorMessage"></p></sym-conditional>
+      <sym-conditional when="APP/syncError"><p class="status error" bind="textContent: APP/syncErrorMessage"></p></sym-conditional>
     </div>
   </div>
 </section>

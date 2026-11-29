@@ -1,9 +1,26 @@
 import BaseClass from './BaseClass.js';
+import { setAttributeValue } from './attributes.js';
 import { FragmentContent, disposeContent } from './fragment-content.js';
 import { dataReference } from './action-data.js';
 import { conditionState } from './conditions.js';
 
 export class SymConditional extends BaseClass {
+  get when() { return this.getAttribute('when') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set when(value) { setAttributeValue(this, 'when', value); }
+
+  get is() { return this.getAttribute('is') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set is(value) { setAttributeValue(this, 'is', value); }
+
+  get isType() { return this.getAttribute('is-type') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set isType(value) { setAttributeValue(this, 'is-type', value); }
+
+  get behavior() { return this.getAttribute('behavior') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set behavior(value) { setAttributeValue(this, 'behavior', value); }
+
   static observedAttributes = [
     ...BaseClass.observedAttributes,
     'when',

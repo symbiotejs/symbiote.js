@@ -1,4 +1,14 @@
 export class SymCollection extends BaseClass {
+    set data(value: string | number | null | undefined);
+    get data(): string | number | null | undefined;
+    set filter(value: string | number | null | undefined);
+    get filter(): string | number | null | undefined;
+    set search(value: string | number | null | undefined);
+    get search(): string | number | null | undefined;
+    set searchFields(value: string | number | null | undefined);
+    get searchFields(): string | number | null | undefined;
+    set sort(value: string | number | null | undefined);
+    get sort(): string | number | null | undefined;
     init$: {
         items: any[];
         count: number;

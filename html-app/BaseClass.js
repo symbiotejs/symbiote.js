@@ -4,6 +4,8 @@ import { ActionBindings, actionProcessor } from './actions.js';
 import { PubMap } from './pub-map.js';
 import { declarationProcessor } from './declarations.js';
 import { initialDataProcessor, isDataKey, readInitialData, readTemplateData, rememberDefaults } from './initial-data.js';
+import { PublicState, publicState } from './public-state.js';
+import { setAttributeValue } from './attributes.js';
 
 export class BaseClass extends Symbiote {
   static observedAttributes = [
@@ -11,6 +13,7 @@ export class BaseClass extends Symbiote {
   ];
   actionBindings = new ActionBindings(this);
   outgoingBindings = new PubMap(this);
+  publicState = new PublicState(this);
   processInnerHtml = true;
   allowCustomTemplate = true;
   #scheduled = false;
@@ -32,7 +35,20 @@ export class BaseClass extends Symbiote {
     this.outgoingBindings.refresh();
   }
 
+  get pubMap() { return this.getAttribute('pub-map') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set pubMap(value) { setAttributeValue(this, 'pub-map', value); }
+
   connectedCallback() {
+    // Parent bindings may assign properties before this custom element upgrades.
+    for (let attribute of Reflect.get(this.constructor, 'observedAttributes')) {
+      let property = attribute.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      if (Object.hasOwn(this, property)) {
+        let value = this[property];
+        delete this[property];
+        this[property] = value;
+      }
+    }
     this.seedDefaults();
     if (globalThis.__SYMBIOTE_SSR) {
       this.connectFoundation();
@@ -89,7 +105,7 @@ export class BaseClass extends Symbiote {
       key,
       value,
     ] of Object.entries(this.init$)) {
-      if (isDataKey(key)) { this.localCtx.add(key, value); }
+      if (isDataKey(key)) { this.localCtx.add(key, value, publicState(this.localCtx, key) === false); }
     }
     this.#seeded = true;
   }
@@ -169,6 +185,7 @@ export class BaseClass extends Symbiote {
   destroyCallback() {
     this.actionBindings.destroy();
     this.outgoingBindings.disconnect();
+    this.publicState.clear();
     // Native teardown removes subscriptions. Reconnect reprocesses authored RAT,
     // retaining state rather than trying to reuse nodes with removed bindings.
     this.#snapshot = Object.fromEntries(Object.entries(this.localCtx.store).filter(([

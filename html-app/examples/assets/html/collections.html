@@ -12,10 +12,10 @@
       toolname="replace_tasks_from_json"
       tooldescription="Reload the configured JSON source and replace the current task list, including unsaved edits."
       action-overwrite
-      bind="onclick: [load]APP; disabled: APP/+busy">Reload JSON</button>
+      bind="onclick: [load]APP; disabled: APP/busy">Reload JSON</button>
   </div>
-  <sym-conditional when="APP/+loading"><p class="status">Loading tasks...</p></sym-conditional>
-  <sym-conditional when="APP/+loadError"><p class="status error" bind="textContent: APP/+loadErrorMessage"></p></sym-conditional>
+  <sym-conditional when="APP/loading"><p class="status">Loading tasks...</p></sym-conditional>
+  <sym-conditional when="APP/loadError"><p class="status error" bind="textContent: APP/loadErrorMessage"></p></sym-conditional>
   <div class="section-header">
     <h2 class="section-title">{{PREFERENCES/title}}</h2>
     <sym-conditional when="PREFERENCES/showCounts" is="true"><span class="task-count">{{APP/shown}} / {{APP/total}} tasks</span></sym-conditional>
@@ -63,7 +63,7 @@
         tooldescription="Add the draft task to the task list, then reset the draft."
         action-data="APP/draft"
         action-reset="APP/draft"
-        bind="onsubmit: [append]APP/tasks; inert: APP/+loading">
+        bind="onsubmit: [append]APP/tasks; inert: APP/loading">
         <input
           name="title"
           placeholder="New task"
@@ -98,12 +98,12 @@
       <button
         type="submit"
         class="primary"
-        bind="disabled: APP/+busy">Save tasks</button>
+        bind="disabled: APP/busy">Save tasks</button>
       <button
         type="button"
         toolname="restore_saved_tasks"
         tooldescription="Discard unsaved browser data and restore the last saved tasks, preferences, and sorting."
-        bind="onclick: [restore]APP; disabled: APP/+busy">Restore saved tasks</button>
+        bind="onclick: [restore]APP; disabled: APP/busy">Restore saved tasks</button>
       <button
         type="button"
         toolname="complete_all_tasks"
@@ -118,12 +118,12 @@
         action-match="APP/completedFilter"
         bind="onclick: [remove-matching]APP/tasks">Clear completed</button>
     </div>
-    <p class="note" bind="hidden: APP/+storageFound">No browser save yet. Use Save tasks to create one.</p>
-    <p class="status warning" bind="hidden: !APP/+storageDirty">Changes are not saved in this browser.</p>
-    <p class="note" bind="hidden: APP/+storageDirty">No unsaved browser changes.</p>
-    <sym-conditional when="APP/+storageError">
-      <p class="status error" bind="textContent: APP/+storageErrorMessage"></p>
-      <sym-conditional when="APP/+storageConflict">
+    <p class="note" bind="hidden: APP/storageFound">No browser save yet. Use Save tasks to create one.</p>
+    <p class="status warning" bind="hidden: !APP/storageDirty">Changes are not saved in this browser.</p>
+    <p class="note" bind="hidden: APP/storageDirty">No unsaved browser changes.</p>
+    <sym-conditional when="APP/storageError">
+      <p class="status error" bind="textContent: APP/storageErrorMessage"></p>
+      <sym-conditional when="APP/storageConflict">
         <p class="note">Another tab changed the saved data. Restore its version or explicitly overwrite it.</p>
       </sym-conditional>
       <button type="submit" action-overwrite>Overwrite browser save</button>

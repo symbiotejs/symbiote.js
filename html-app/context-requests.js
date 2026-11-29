@@ -90,6 +90,7 @@ export class ContextRequests {
     this.owner.localCtx.add('__htmlAppRequest', {}, true);
     for (let key of requestKeys) {
       this.owner.localCtx.add('+' + key, () => this.owner.$.__htmlAppRequest[key], true);
+      this.owner.publicState.expose(key, '+' + key);
     }
     this.publish();
   }

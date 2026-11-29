@@ -1,4 +1,10 @@
 export class SymImport extends BaseClass {
+    set src(value: string | number | null | undefined);
+    get src(): string | number | null | undefined;
+    set requestTimeout(value: string | number | null | undefined);
+    get requestTimeout(): string | number | null | undefined;
+    set maxBytes(value: string | number | null | undefined);
+    get maxBytes(): string | number | null | undefined;
     attributeChangedCallback(name: string, previous: string | null, value: string | null): void;
     status(loading: boolean, error?: {
         operation: string;

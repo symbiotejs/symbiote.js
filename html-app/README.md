@@ -91,6 +91,33 @@ Use Send tasks in JSON requests with an HTTP endpoint that accepts the configure
 
 ## State and templates
 
+### Binding component configuration and status
+
+HTML-app configuration can be bound through normal element properties:
+
+```html
+<sym-context ctx="APP" bind="src: jsonUrl; sync: saveUrl"></sym-context>
+<sym-import bind="src: ROUTER/src"></sym-import>
+<sym-collection bind="data: collectionRef; search: searchRef"></sym-collection>
+<sym-conditional bind="when: conditionRef"><p>Visible content</p></sym-conditional>
+```
+
+Properties reflect the corresponding HTML attributes, so setting `element.src` or using `bind="src: url"` follows the same loading lifecycle as changing `src="..."`. Attribute changes are visible through the property getter too. Assigning `null` or `undefined` removes the attribute; an absent attribute reads as an empty string. Values are reflected as strings; request limits also accept numbers.
+
+| Component | Configuration properties |
+| --- | --- |
+| All HTML-app components | `pubMap` (`pub-map`) |
+| `sym-context`, `sym-router` | `src`, `sync`, `syncMethod`, `syncKeys`, `storageKey`, `storageKeys`, `requestTimeout`, `maxBytes` |
+| `sym-import` | `src`, `requestTimeout`, `maxBytes` |
+| `sym-collection` | `data`, `filter`, `search`, `searchFields`, `sort` |
+| `sym-conditional` | `when`, `is`, `isType`, `behavior` |
+
+Multiword properties reflect kebab-case attributes, such as `syncMethod` → `sync-method` and `searchFields` → `search-fields`. Collection and conditional reference properties still contain context references: `data="APP/tasks"` selects the authoritative array, while `when="APP/visible"` subscribes to that field. Component declarations and context names remain configured with `reg`, `use-template` and `ctx` attributes.
+
+Request and storage status is available without a computed-property prefix: for example, `APP/loading`, `APP/loadErrorMessage`, `APP/storageDirty`, or local `loading` inside an import. Router outputs are `ROUTER/src` and `ROUTER/params`. Collections already expose ordinary `items`, `count`, `totalCount` and `empty` outputs. These values stay reactive.
+
+Existing `@src` attribute bindings and `+loading`, `+src`, `+params` and other prefixed outputs remain supported. Application data with the same name as a status field takes precedence over its plain alias; use the prefixed field to read framework status in that case. Status aliases are excluded from synchronization, storage and data revision tracking. Router `src` and `params` outputs are read-only and reserved, so source data cannot replace the validated navigation outputs. The router element's `src` property loads its route configuration; its context's `ROUTER/src` output contains the selected HTML fragment URL.
+
 - Put one strict JSON object in a direct `<script type="application/json">` child of an owner. Each instance parses its own defaults before its children bind. Referenced templates and Itemize templates can also provide defaults; incoming item data takes precedence. Nested owners read their own data scripts.
 - Declare a child property before addressing it with `bind="$.property: APP/value"`. Use `bind="$: APP/object"` to merge and register a whole object instead.
 - `sym-component` owns local state and processes authored HTML. It supports native `use-template` lookup and Itemize. Native generated item scopes also use the foundation base class.
@@ -265,13 +292,13 @@ Register an autonomous custom element from a direct template or a native `use-te
     <a href="?tasks" bind="onclick: [navigate]ROUTER">Tasks</a>
     <a href="?settings" bind="onclick: [navigate]ROUTER">Settings</a>
   </nav>
-  <sym-import bind="@src: ROUTER/+src"></sym-import>
+  <sym-import bind="src: ROUTER/src"></sym-import>
 </sym-router>
 ```
 
-- Supply a nonempty `routes` object through inline JSON, native `use-template` defaults, incoming `$` bindings, or `src="./routes.json"` returning `{"routes": {...}}`. With `src` alone, routing waits for validated data and preserves the requested URL; inherited `+loading`, `+loadError` and `[load]ROUTER` provide status and retry. Use the native `title`, `default`, `error` and optional `pattern` fields. Titles and optional fragment `src` values are strings, flags are booleans, and each route may include JSON metadata. Executable `load` functions and module URLs are not part of this HTML API; compose `sym-import` explicitly instead.
-- The required `ctx` name exposes native `route`, `options` and `title` state, including to components outside the router. Computed `+src` reads the selected route's declared `src` from the validated active map, independently of URL options. Bind it to one import's `@src` to replace views; supply a source for the error route too. Without a declared source, `+src` is an empty string and the importer retains its current content. Existing conditionals and extracted templates also work; the router adds no renderer. Reassign `routes` to replace configuration; nested object mutation does not notify.
-- Computed `+params` provides scalar option fields with public data keys for safe native `$` object binding, such as `<sym-context bind="$: ROUTER/+params">`. It excludes context paths, binding prefixes, runtime keys and non-scalar metadata. Declare local defaults for optional parameters; consume values through text bindings or conditions. Native `options` remains available for inspection, while fragment URLs come from `+src`.
+- Supply a nonempty `routes` object through inline JSON, native `use-template` defaults, incoming `$` bindings, or `src="./routes.json"` returning `{"routes": {...}}`. With `src` alone, routing waits for validated data and preserves the requested URL; inherited `loading`, `loadError` and `[load]ROUTER` provide status and retry. Use the native `title`, `default`, `error` and optional `pattern` fields. Titles and optional fragment `src` values are strings, flags are booleans, and each route may include JSON metadata. Executable `load` functions and module URLs are not part of this HTML API; compose `sym-import` explicitly instead.
+- The required `ctx` name exposes native `route`, `options` and `title` state, including to components outside the router. The `src` output reads the selected route's declared `src` from the validated active map, independently of URL options. Bind it to one import's `src` to replace views; supply a source for the error route too. Without a declared source, `src` is an empty string and the importer retains its current content. Existing conditionals and extracted templates also work; the router adds no renderer. Reassign `routes` to replace configuration; nested object mutation does not notify.
+- The `params` output provides scalar option fields with public data keys for safe native `$` object binding, such as `<sym-context bind="$: ROUTER/params">`. It excludes context paths, binding prefixes, runtime keys and non-scalar metadata. Declare local defaults for optional parameters; consume values through text bindings or conditions. Native `options` remains available for inspection, while fragment URLs come from `src`.
 - Without patterns, AppRouter uses URLs such as `?settings`. For path routing, give every route an absolute pattern such as `/tasks/:id`; native matching populates `options`. Path mode requires your server to serve the app entry for those URLs. Use at most one default and one distinct error route.
 - `[navigate]ROUTER` on a native button or select uses its string `value` as the route name. Optional `action-data="APP/parameters"` supplies a record of scalar URL options, including path parameters. A native form can validate and flush pending controls before navigating. Option objects are not mutated.
 - Explicitly bound anchors retain useful `href` values. Plain internal clicks delegate URL matching and navigation to AppRouter; modifier clicks, new targets, downloads, external destinations, unknown routes and fragment links retain browser behavior. Query links to another document also keep normal navigation. Back/Forward uses the native popstate listener. Navigation actions await native guards/loaders, including through optional WebMCP.
@@ -289,10 +316,10 @@ Register an autonomous custom element from a direct template or a native `use-te
     <label>Title
       <input required bind="value: title; oninput: [pub-to-200]title">
     </label>
-    <button type="submit" bind="disabled: APP/+busy">Save</button>
+    <button type="submit" bind="disabled: APP/busy">Save</button>
   </form>
-  <button type="button" bind="onclick: [load]APP; disabled: APP/+busy">Reload</button>
-  <p role="alert" bind="textContent: APP/+syncErrorMessage"></p>
+  <button type="button" bind="onclick: [load]APP; disabled: APP/busy">Reload</button>
+  <p role="alert" bind="textContent: APP/syncErrorMessage"></p>
 </sym-context>
 ```
 
@@ -303,8 +330,8 @@ Register an autonomous custom element from a direct template or a native `use-te
 - `sync` alone never writes. `[sync]APP` clones the provider's public JSON data and sends PUT. `sync-method="POST"` or `PATCH` selects an existing endpoint contract. A 204 response or valid JSON acknowledges the submitted snapshot; response data is not merged into newer local edits.
 - `sync-keys` selects comma-separated public fields. Omit it to save JSON fields supplied by defaults, fetched data, incoming merges or authored edits. Prefer an explicit selection when UI state shares the provider. Handler functions, descriptors, computed values and request metadata are excluded; invalid selected data fails before a request is sent.
 - Save through a native form to validate controls and flush pending publications before the snapshot. Concurrent saves share the pending request; newer edits require another explicit save. Starting the other operation while loading or saving reports `BUSY`. Writes are never retried automatically.
-- Request state uses reserved computed properties: `+loading`, `+saving`, `+busy`, `+dirty`, `+revision` and `+savedRevision`. Revisions track selected data changes; dirty state includes pending local edits. Only a successful write acknowledges a submitted revision. A late acknowledgment leaves newer edits dirty.
-- `+loadError` and `+syncError` are separate structured errors with `operation`, `code`, `message` and nullable HTTP `status`. Their `+loadErrorMessage` and `+syncErrorMessage` counterparts are text bindings. Successful operations emit `load` or `sync`; failures emit `error`. Cancellation does not report a request failure.
+- Request state exposes these status fields: `loading`, `saving`, `busy`, `dirty`, `revision` and `savedRevision`. Revisions track selected data changes; dirty state includes pending local edits. Only a successful write acknowledges a submitted revision. A late acknowledgment leaves newer edits dirty.
+- `loadError` and `syncError` are separate structured errors with `operation`, `code`, `message` and nullable HTTP `status`. Their `loadErrorMessage` and `syncErrorMessage` counterparts are text bindings. Successful operations emit `load` or `sync`; failures emit `error`. Cancellation does not report a request failure.
 - URL changes and disconnection abort active requests and ignore stale results. Useful data and drafts survive failures. Aborting a write stops client acknowledgment; it cannot undo a request already received by the server.
 - URLs must use HTTP(S) without embedded credentials. Requests use same-origin credentials, normal browser CORS and no redirects. The default timeout is 15 seconds and maximum request/response size is 1 MiB; set positive integer `request-timeout` (milliseconds) and `max-bytes` limits when needed. Loading and saving are suppressed during SSR.
 - Source and saved data follow the JSON-only field contract. Reserved keys, handler replacements and incompatible known value types are rejected. The endpoint remains responsible for authorization, application validation, persistence and CSRF protection.
@@ -320,7 +347,7 @@ Register an autonomous custom element from a direct template or a native `use-te
 ```
 
 - `sym-import` fetches an authored HTML fragment and replaces its content through native Symbiote bindings. It adds no presentation styles. Local bindings share the import owner's context; nested components own their contexts normally. Incoming `$`, outgoing `pub-map`, context providers, declarations and Itemize work inside imported content.
-- Local `+loading`, `+loadError` and `+loadErrorMessage` provide the same request-state shape as JSON loading. A successful `load` event includes the resolved `url`; failure emits `error`. Bind these events on the import element from its parent owner. Each load clears its previous error. Changing `src` or disconnecting aborts old requests; canceled results do not publish or emit errors.
+- Local `loading`, `loadError` and `loadErrorMessage` provide the same status shape as JSON loading. A successful `load` event includes the resolved `url`; failure emits `error`. Bind these events on the import element from its parent owner. Each load clears its previous error. Changing `src` or disconnecting aborts old requests; canceled results do not publish or emit errors.
 - Request or template-validation failure retains the previous fragment and drafts. Successful replacement immediately disposes only the old fragment's actions, pending publications, references, subscriptions and named contexts. Outer bindings stay connected. `process-inner-html="false"` leaves the fragment's ordinary markup unprocessed while nested owners still initialize.
 - Relative HTML URL attributes, source sets and nested JSON/import URLs resolve against the containing fragment URL. Fragment-only links such as `#panel` keep targeting the composed document. CSS `url()` values retain normal browser behavior; use absolute URLs in imported inline styles. Cycles fail explicitly, and nesting stops at 16 fragments.
 - The shared Fetch limits, same-origin credentials, CORS and redirect rules apply. Responses must use `text/html`; imports do not run during SSR.
@@ -340,8 +367,8 @@ Opt in with both a storage key and an explicit comma-separated field list. Nothi
     <button type="submit">Save in this browser</button>
   </form>
   <button type="button" bind="onclick: [restore]APP">Restore browser data</button>
-  <p role="alert" bind="textContent: +storageErrorMessage"></p>
-  <sym-conditional when="APP/+storageConflict">
+  <p role="alert" bind="textContent: storageErrorMessage"></p>
+  <sym-conditional when="APP/storageConflict">
     <p>Another tab changed the saved data. Choose which version to keep.</p>
     <button type="button" bind="onclick: [restore]APP">Use saved data</button>
     <button type="button" action-overwrite bind="onclick: [persist]APP">Keep this draft</button>
@@ -352,8 +379,8 @@ Opt in with both a storage key and an explicit comma-separated field list. Nothi
 - On first connection, selected stored fields restore before `src` starts. Incoming `$` fields and edits or pending drafts win over stored fields; accepted stored fields win over fetched defaults; fetched data wins over inline defaults. A move or reconnection keeps the current draft and checks for intervening storage changes.
 - `[persist]APP` writes only `storage-keys`. Use a native form to validate and flush debounced controls first; pending selected edits outside that form cause `PENDING_DRAFT` rather than saving an older value. Local persistence never clears backend dirty state or acknowledges `savedRevision`.
 - `[restore]APP` explicitly accepts the selected stored fields, discarding their unbound drafts and canceling their pending publications. Incoming bound fields and unselected data remain. A missing entry retains current data. Restoring does not claim backend synchronization.
-- `+storageFound` reports whether the last successful restore found a browser entry or a save created one. A missing entry reports false and leaves current data intact.
-- `+storageDirty` tracks selected changes since local persistence/restoration, including pending edits. `+storageConflict` reports a changed storage entry without automatically replacing or merging data. `+storageError` has `operation`, `code`, `message` and null `status`; `+storageErrorMessage` is its text form. Successful operations emit `persist` or `restore`, and failures emit `error`.
+- `storageFound` reports whether the last successful restore found a browser entry or a save created one. A missing entry reports false and leaves current data intact.
+- `storageDirty` tracks selected changes since local persistence/restoration, including pending edits. `storageConflict` reports a changed storage entry without automatically replacing or merging data. `storageError` has `operation`, `code`, `message` and null `status`; `storageErrorMessage` is its text form. Successful operations emit `persist` or `restore`, and failures emit `error`.
 - Normal persistence refuses changed or invalid entries. An explicit persist control with the boolean `action-overwrite` attribute replaces that entry deliberately. Other tabs receive conflicts through the native [storage event](https://developer.mozilla.org/en-US/docs/Web/API/Window/storage_event). A [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) serializes participating writers, while an atomic IndexedDB revision check rejects stale localStorage snapshots. Selected data stays in localStorage; IndexedDB holds only revision identifiers. Use the persistence API for writes so both stores stay coordinated.
 - Persistence requires Web Locks in a secure context, such as HTTPS or loopback HTTP, and available IndexedDB revision coordination. Missing Web Locks reports `LOCK_UNAVAILABLE`; unavailable revision coordination reports `STORAGE_UNAVAILABLE`. No unsafe write fallback is selected. Blocked access, quota failures and invalid or incompatible envelopes leave current data intact. Reconfiguration, Restore and disconnection cancel queued writes.
 - A normal restore accepts the saved envelope without writing it. If a raw storage entry is changed independently, or a page closes between reserving a revision and writing its envelope, saving may report a conflict until you review the data and explicitly overwrite it. A failed localStorage write releases its reservation before another save can proceed.

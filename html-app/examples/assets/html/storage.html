@@ -24,15 +24,15 @@
         tooldescription="Replace unsaved tasks, preferences, and sorting with the last browser save."
         bind="onclick: [restore]APP">Restore browser data</button>
     </div>
-    <p class="status warning" bind="hidden: !APP/+storageDirty">Browser changes are not saved.</p>
+    <p class="status warning" bind="hidden: !APP/storageDirty">Browser changes are not saved.</p>
     <p class="note">Saved fields: tasks, settings and sorting.</p>
     <div class="page-links">
       <a href="?storage">Reload this page</a>
       <a href="?storage" target="_blank">Open a second tab</a>
     </div>
-    <sym-conditional when="APP/+storageError"><p class="status error" bind="textContent: APP/+storageErrorMessage"></p></sym-conditional>
+    <sym-conditional when="APP/storageError"><p class="status error" bind="textContent: APP/storageErrorMessage"></p></sym-conditional>
   </div>
-  <sym-conditional when="APP/+storageConflict">
+  <sym-conditional when="APP/storageConflict">
     <div class="panel stack compact conflict-panel">
       <p>Another tab changed the saved data. Choose which version to keep.</p>
       <div class="toolbar">

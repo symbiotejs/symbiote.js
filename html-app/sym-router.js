@@ -33,11 +33,13 @@ export class SymRouter extends SymContext {
       let routes = /** @type {ReturnType<typeof routingMap>} */ (AppRouter.appMap);
       return routes[this.$.route]?.src ?? '';
     }, true);
+    this.publicState.expose('src', '+src', true);
     this.localCtx.add('+params', () => Object.fromEntries(Object.entries(this.$.options ?? {}).filter(([
       key,
       value,
     ]) => isDataKey(key) && (value === null || typeof value === 'string' || typeof value === 'boolean'
       || typeof value === 'number' && Number.isFinite(value)))), true);
+    this.publicState.expose('params', '+params', true);
   }
 
   checkOwnership() {

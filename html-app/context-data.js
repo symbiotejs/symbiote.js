@@ -2,6 +2,7 @@ import { isDataKey, initialDefaults } from './initial-data.js';
 import { cloneData, validateJSON } from './collection-data.js';
 import { SourceError } from './fetch-source.js';
 import { validateValue } from './action-data.js';
+import { publicState } from './public-state.js';
 
 export class ContextData {
   keys = new Set();
@@ -49,6 +50,9 @@ export class ContextData {
       if (!isDataKey(key)) {
         continue;
       }
+      if (publicState(this.owner.localCtx, key) === true) {
+        throw new TypeError('Read-only HTML-app output: ' + key);
+      }
       if (!this.applying) {
         this.bound.add(key);
       }
@@ -78,7 +82,7 @@ export class ContextData {
    * @param {unknown} value
    */
   changed(key, previous, value) {
-    if (!isDataKey(key) || Object.is(previous, value)) {
+    if (!isDataKey(key) || publicState(this.owner.localCtx, key) !== undefined || Object.is(previous, value)) {
       return;
     }
     if (!this.keys.has(key)) {
@@ -105,6 +109,9 @@ export class ContextData {
    * @param {unknown} value
    */
   intent(key, value) {
+    if (publicState(this.owner.localCtx, key) === true) {
+      throw new TypeError('Read-only HTML-app output: ' + key);
+    }
     validateJSON(value);
     this.keys.add(key);
     this.versions.set(key, (this.versions.get(key) ?? 0) + 1);
@@ -170,7 +177,11 @@ export class ContextData {
       if (!isDataKey(key)) {
         throw new SourceError('INVALID_DATA', 'Source keys must be public data fields.');
       }
-      if (this.owner.localCtx.has(key)) {
+      let output = publicState(this.owner.localCtx, key);
+      if (output === true) {
+        throw new SourceError('INVALID_DATA', 'Source keys cannot replace HTML-app output: ' + key);
+      }
+      if (output === undefined && this.owner.localCtx.has(key)) {
         let current = this.owner.localCtx.read(key);
         validateJSON(current);
         validateValue(current, value);

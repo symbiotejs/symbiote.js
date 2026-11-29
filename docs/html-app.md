@@ -87,10 +87,10 @@ Set a fixed JSON source URL:
 Or, if `APP/dataSrcPath` is declared in a surrounding context, bind the URL and load new data when it changes:
 
 ```html
-<sym-context ctx="PROFILE" bind="@src: APP/dataSrcPath"></sym-context>
+<sym-context ctx="PROFILE" bind="src: APP/dataSrcPath"></sym-context>
 ```
 
-Either form can load a static JSON file or a server-generated JSON object. The `@src` binding updates the watched HTML attribute. Fetched fields merge into the context while protecting local edits and incoming bindings. Loading status, errors and explicit reload actions are described in [JSON sources and synchronization](../html-app/README.md#json-sources-and-explicit-synchronization).
+Either form can load a static JSON file or a server-generated JSON object. The `src` binding updates the watched HTML attribute. Fetched fields merge into the context while protecting local edits and incoming bindings. Loading status, errors and explicit reload actions are described in [JSON sources and synchronization](../html-app/README.md#json-sources-and-explicit-synchronization).
 
 Use `sym-import` for HTML responses:
 
@@ -102,7 +102,7 @@ The endpoint can serve a static fragment or generate HTML dynamically. Imported 
 
 ## Navigation and saving
 
-`sym-router` configures path or query-string routes in HTML and supports URL parameters, page titles and Back/Forward navigation. Bind `ROUTER/+src` to a single `sym-import` to switch views while keeping shared contexts mounted. Ordinary links retain full-page navigation for non-SPA pages. Path routes need the server to serve the application entry at their URLs. See [declarative routing](../html-app/README.md#declarative-routing).
+`sym-router` configures path or query-string routes in HTML and supports URL parameters, page titles and Back/Forward navigation. Bind `ROUTER/src` to a single `sym-import` to switch views while keeping shared contexts mounted. Ordinary links retain full-page navigation for non-SPA pages. Path routes need the server to serve the application entry at their URLs. See [declarative routing](../html-app/README.md#declarative-routing).
 
 Local edits update browser state. Persistence is explicit: `[persist]APP` and `[restore]APP` use configured browser storage; `[sync]APP` sends selected JSON fields to a configured HTTP endpoint. The backend owns authorization, validation and persistence. Editing fetched data does not write it back to the source URL. See [browser persistence](../html-app/README.md#optional-browser-persistence) and [HTTP synchronization](../html-app/README.md#json-sources-and-explicit-synchronization).
 

@@ -1,11 +1,44 @@
 import { PubSub } from '../core/PubSub.js';
 import BaseClass from './BaseClass.js';
+import { setAttributeValue } from './attributes.js';
 import { initialDefaults, isDataKey } from './initial-data.js';
 import { ContextData } from './context-data.js';
 import { ContextRequests } from './context-requests.js';
 import { ContextStorage } from './context-storage.js';
 
 export class SymContext extends BaseClass {
+  get src() { return this.getAttribute('src') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set src(value) { setAttributeValue(this, 'src', value); }
+
+  get sync() { return this.getAttribute('sync') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set sync(value) { setAttributeValue(this, 'sync', value); }
+
+  get syncMethod() { return this.getAttribute('sync-method') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set syncMethod(value) { setAttributeValue(this, 'sync-method', value); }
+
+  get syncKeys() { return this.getAttribute('sync-keys') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set syncKeys(value) { setAttributeValue(this, 'sync-keys', value); }
+
+  get requestTimeout() { return this.getAttribute('request-timeout') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set requestTimeout(value) { setAttributeValue(this, 'request-timeout', value); }
+
+  get maxBytes() { return this.getAttribute('max-bytes') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set maxBytes(value) { setAttributeValue(this, 'max-bytes', value); }
+
+  get storageKey() { return this.getAttribute('storage-key') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set storageKey(value) { setAttributeValue(this, 'storage-key', value); }
+
+  get storageKeys() { return this.getAttribute('storage-keys') ?? ''; }
+  /** @param {string | number | null | undefined} value */
+  set storageKeys(value) { setAttributeValue(this, 'storage-keys', value); }
+
   static observedAttributes = [
     ...BaseClass.observedAttributes,
     'src',

@@ -3,8 +3,11 @@ export class BaseClass extends Symbiote<any> {
     constructor();
     actionBindings: ActionBindings;
     outgoingBindings: PubMap;
+    publicState: PublicState;
     get Symbiote(): typeof BaseClass;
     set 'pub-map'(_value: string | null);
+    set pubMap(value: string | number | null | undefined);
+    get pubMap(): string | number | null | undefined;
     connectFoundation(): void;
     seedDefaults(): void;
     prepare(): void;
@@ -21,4 +24,5 @@ export default BaseClass;
 import Symbiote from '../core/Symbiote.js';
 import { ActionBindings } from './actions.js';
 import { PubMap } from './pub-map.js';
+import { PublicState } from './public-state.js';
 //# sourceMappingURL=BaseClass.d.ts.map
