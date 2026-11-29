@@ -104,6 +104,48 @@ MyComponent.template = html`
 ```
 The `${{key: 'value'}}` interpolation creates a `bind="key:value;"` attribute. Keys are DOM element property names; values are component reactive state property names (as strings).
 
+### Same-name shorthand
+
+When the target property and source key have the same name, omit the colon and source:
+
+```html
+<a bind="href; style">Open</a>
+<!-- Equivalent to: <a bind="href: href; style: style">Open</a> -->
+```
+
+Shorthand and explicit bindings can share an attribute:
+
+```html
+<a bind="href; style; textContent: label; onclick: onOpen"></a>
+```
+
+Each shorthand entry uses its exact trimmed name on both sides. For example, `onclick` means `onclick: onclick`, and `@title` means `@title: @title`, reading the owner's attribute-backed state. To bind a local `title` value to an attribute, write `@title: title` explicitly. Whitespace and empty entries between semicolons are ignored. The shorthand follows the same subscriptions, updates and lifecycle as an explicit binding.
+
+### Multiple sources for one target
+
+Separate source keys with commas to bind several independent sources to the same target:
+
+```html
+<span bind="textContent: message, SERVER/status"></span>
+<profile-card bind="$: profile, preferences"></profile-card>
+```
+
+The same syntax works in an `html` binding map:
+
+```js
+MyComponent.template = html`
+  <profile-card ${{$: 'profile, preferences'}}></profile-card>
+`;
+```
+
+Each source has its own subscription and can use the usual local, shared, parent or named context reference. Whitespace around commas is ignored. Available initial values apply from left to right. After initialization, each publication updates the target with that source's value alone; the other sources are not read or reapplied. A source that becomes available later applies when it arrives.
+
+For ordinary DOM properties and attributes, the most recently published value wins. For example, updating `message` changes the span's text even if `SERVER/status` was listed last. Values are not concatenated or combined into an expression. A computed property is appropriate when the result must be calculated from several inputs. An event property such as `onclick` still holds one handler; a comma list does not chain handlers. Boolean casts (`!` and `!!`) apply separately to each source.
+
+For a child component's `$` target, each published object follows the existing [state merge rules](./properties.md#merging-state). For example, `profile = { name: 'Alex', role: 'Reader' }` and `preferences = { theme: 'dark', role: 'Editor' }` initially produce all three fields, with `role` set to `Editor`. Publishing `profile = { role: 'Author' }` then changes the role to `Author`, preserving the name and theme. Merges are shallow, omitted fields remain, and the child's state proxy stays the same. Register the child class before mounting the parent.
+
+These bindings publish into the target in one direction. Each subscription belongs to the template owner and is released when that owner is destroyed, following the normal component lifecycle.
+
 ### Class property fallback (3.x)
 
 For any binding key not found in `init$`, Symbiote falls back to a **class property** (own instance property) with the same name. Functions are automatically bound to the component instance:

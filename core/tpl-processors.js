@@ -35,11 +35,11 @@ function domBindProcessor(fr, fnCtx) {
     let subStr = el.getAttribute(DICT.BIND_ATTR);
     let keyValArr = subStr.split(';');
     keyValArr.forEach((keyValStr) => {
+      keyValStr = keyValStr.trim();
       if (!keyValStr) {
         return;
       }
-      let kv = keyValStr.split(':').map((str) => str.trim());
-      let prop = kv[0];
+      let [prop, source = prop] = keyValStr.split(':').map((str) => str.trim());
       let isAttr;
 
       if (prop.indexOf(DICT.ATTR_BIND_PX) === 0) {
@@ -47,7 +47,7 @@ function domBindProcessor(fr, fnCtx) {
         prop = prop.replace(DICT.ATTR_BIND_PX, '');
       }
       /** @type {String[]} */
-      let valKeysArr = kv[1].split(',').map((valKey) => {
+      let valKeysArr = source.split(',').map((valKey) => {
         return valKey.trim();
       });
       for (let valKey of valKeysArr) {
@@ -102,7 +102,10 @@ function domBindProcessor(fr, fnCtx) {
               if (!el[DICT.SET_LATER_KEY]) {
                 el[DICT.SET_LATER_KEY] = Object.create(null);
               }
-              el[DICT.SET_LATER_KEY][prop] = val;
+              // Deferred child state must merge every source just like the $ setter.
+              el[DICT.SET_LATER_KEY][prop] = prop === '$'
+                ? { ...el[DICT.SET_LATER_KEY][prop], ...val }
+                : val;
             } else {
               // A newly upgraded child must not replay an older queued assignment.
               delete el[DICT.SET_LATER_KEY]?.[prop];

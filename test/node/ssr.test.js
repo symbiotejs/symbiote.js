@@ -33,6 +33,19 @@ describe('SSR Engine', async () => {
     assert.ok(result.includes('bind='), 'Should preserve bind attributes for hydration');
   });
 
+  it('should render same-name bindings and preserve shorthand for hydration', async () => {
+    const { default: Symbiote } = await import('../../core/Symbiote.js');
+    class SsrShorthand extends Symbiote {
+      init$ = { href: '/guide', textContent: 'Open guide' };
+    }
+    SsrShorthand.template = '<a bind="href; textContent"></a>';
+    SsrShorthand.reg('ssr-shorthand');
+    let result = SSR.renderToString('ssr-shorthand');
+    assert.ok(result.includes('href="/guide"'), result);
+    assert.ok(result.includes('>Open guide</a>'), result);
+    assert.ok(result.includes('bind="href; textContent"'), result);
+  });
+
   it('should render a shadow DOM component with DSD', async () => {
     const { default: Symbiote, html, css } = await import('../../core/Symbiote.js');
 

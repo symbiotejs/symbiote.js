@@ -21,7 +21,7 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      testMatch: '**/html-app*.browser.js',
+      testMatch: ['**/html-app*.browser.js', '**/multi-source-binding.browser.js', '**/binding-shorthand.browser.js'],
       use: {
         browserName: 'firefox',
         launchOptions: {
@@ -31,7 +31,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      testMatch: '**/html-app*.browser.js',
+      testMatch: ['**/html-app*.browser.js', '**/multi-source-binding.browser.js', '**/binding-shorthand.browser.js'],
       use: {
         browserName: 'webkit',
       },
