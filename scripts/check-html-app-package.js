@@ -59,7 +59,7 @@ try {
     + 'context.src = "/api/data"; context.syncMethod = "PATCH"; context.storageKey = "saved";\n'
     + 'context.requestTimeout = 1000; context.maxBytes = null;\n'
     + 'collection.data = "APP/items"; collection.searchFields = "title"; collection.pubMap = "APP/count: count";\n'
-    + 'router.src = "/routes.json"; importer.src = "/fragment.html";\n'
+    + 'router.src = "/routes.json"; importer.src = "/fragment.html"; importer.scripts = "integrity";\n'
     + 'condition.when = "APP/visible"; condition.isType = "string"; condition.behavior = "show";\n'
     + 'let webmcpContext: WebMCPContext = new WebMCPContext();\n'
     + 'void [context, collection, router, webmcpContext, getActiveWebMCPTools(), executeWebMCPTool("smoke")];\n');

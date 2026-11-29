@@ -108,7 +108,7 @@ Properties reflect the corresponding HTML attributes, so setting `element.src` o
 | --- | --- |
 | All HTML-app components | `pubMap` (`pub-map`) |
 | `sym-context`, `sym-router` | `src`, `sync`, `syncMethod`, `syncKeys`, `storageKey`, `storageKeys`, `requestTimeout`, `maxBytes` |
-| `sym-import` | `src`, `requestTimeout`, `maxBytes` |
+| `sym-import` | `src`, `scripts`, `requestTimeout`, `maxBytes` |
 | `sym-collection` | `data`, `filter`, `search`, `searchFields`, `sort` |
 | `sym-conditional` | `when`, `is`, `isType`, `behavior` |
 
@@ -351,7 +351,57 @@ Register an autonomous custom element from a direct template or a native `use-te
 - Request or template-validation failure retains the previous fragment and drafts. Successful replacement immediately disposes only the old fragment's actions, pending publications, references, subscriptions and named contexts. Outer bindings stay connected. `process-inner-html="false"` leaves the fragment's ordinary markup unprocessed while nested owners still initialize.
 - Relative HTML URL attributes, source sets and nested JSON/import URLs resolve against the containing fragment URL. Fragment-only links such as `#panel` keep targeting the composed document. CSS `url()` values retain normal browser behavior; use absolute URLs in imported inline styles. Cycles fail explicitly, and nesting stops at 16 fragments.
 - The shared Fetch limits, same-origin credentials, CORS and redirect rules apply. Responses must use `text/html`; imports do not run during SSR.
-- Import only trusted application templates. Executable scripts, native `on*` attributes, executable URL schemes, embedded frames/plugins and document metadata are rejected, including inside templates. Inert `application/json` scripts are supported. HTTP(S) URL attributes are accepted; `href` also accepts `mailto:` and `tel:`. Declarative bindings and custom elements are active application behavior: these checks are not a sanitizer for arbitrary third-party HTML. Use a reviewed sanitization path for untrusted content instead.
+- Import only trusted application templates. By default, executable scripts, native `on*` attributes, executable URL schemes, embedded frames/plugins and document metadata are rejected, including inside templates. Inert `application/json` scripts are supported. HTTP(S) URL attributes are accepted; `href` also accepts `mailto:` and `tel:`. Declarative bindings and custom elements are active application behavior: these checks are not a sanitizer for arbitrary third-party HTML. Use a reviewed sanitization path for untrusted content instead.
+
+### Section scripts and trusted embeds
+
+Choose script handling on the import element; no application-level script loader is needed:
+
+| `scripts` mode | Fragment handling |
+| --- | --- |
+| `none` | The default for a top-level import. Keeps the existing HTML checks and accepts only inert JSON scripts. |
+| `integrity` | Also accepts external `type="module"` scripts with valid SRI hashes. Other HTML checks remain enabled. |
+| `unsafe` | Bypasses the fragment-content checks. Allows inline and external scripts, event attributes, frames, embeds, metadata and executable URLs as authored. Use only for fully trusted application content. |
+
+For integrity-checked modules, the host declares:
+
+```html
+<sym-import bind="src: RP/import" scripts="integrity"></sym-import>
+```
+
+The fetched section can contain:
+
+```html
+<h2>Test</h2>
+<test-section></test-section>
+<script
+  type="module"
+  src="../js/test.js"
+  integrity="sha384-REPLACE_WITH_THE_GENERATED_BASE64_DIGEST"
+  crossorigin="anonymous"></script>
+```
+
+Generate the digest from the approved local file, then prefix the output with `sha384-`:
+
+```sh
+openssl dgst -sha384 -binary ./js/test.js | openssl base64 -A
+```
+
+Supported algorithms are `sha256`, `sha384` and `sha512`, with complete base64 digests; multiple hashes are space-separated. Integrity mode requires static module declarations: no inline body or `bind` attribute. It supplies anonymous CORS when omitted and rejects credentialed CORS. Cross-origin servers must allow CORS. The browser verifies the downloaded entry module against the digest; module dependencies need their own integrity metadata or a bundled entry. A hash verifies bytes, not whether code is trustworthy. If an attacker controls both the chunk and its hashes, SRI alone does not establish approval. See [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity).
+
+For trusted environments that need unrestricted fragment markup:
+
+```html
+<sym-import bind="src: RP/import" scripts="unsafe"></sym-import>
+```
+
+This disables Symbiote's fragment-content checks, not browser CSP, CORS, origin isolation or native SRI attributes. HTML fetching still requires HTTP(S), `text/html`, request limits and cycle/depth checks. The `scripts` property reflects the attribute, and changing it reloads the current source. Nested imports inherit the containing fragment's mode unless they explicitly select a narrower one. A checked fragment cannot enable `unsafe` in a descendant, including through a template.
+
+Executable HTML scripts are made inert until the fragment is mounted, then activated in DOM order. External scripts are awaited through their native load/error events; SRI, CORS or network failures report `SCRIPT_ERROR`, and script waits use `request-timeout`. Inline modules retain native asynchronous evaluation because they do not emit a load event. The import's successful `load` event follows this activation sequence; it does not wait for arbitrary asynchronous work or frame loads. Script bodies are not evaluated through `eval` or `Function`.
+
+Modules retain browser caching by URL; classic scripts run again on each insertion. Put per-instance setup and cleanup in component lifecycle callbacks rather than module top-level code. Scripts in templates instantiate during the import's initial rendering; dormant templates remain inert. Relative external script and frame URLs follow the fragment URL. Inline code retains the browser's document-relative URL behavior.
+
+Fetch or validation failures retain the previous fragment. Script loading failures occur after mounting, so the new fragment remains with an error and no successful `load` event; execution is not rolled back. Navigation or removal stops queued activations and stale load events, but removing a script cannot reliably cancel code already handed to the browser. Script globals, listeners and timers require application-owned cleanup. No imported scripts run during SSR.
 
 ## Optional browser persistence
 
@@ -421,4 +471,4 @@ Use the native SSR lifecycle serially within a process; it owns global DOM state
 
 The foundation does not evaluate expressions or require inline executable scripts. Serve modules from origins allowed by `script-src` and data/fragments from origins allowed by `connect-src`. Inline `application/json` is inert data. A strict policy can omit both `unsafe-eval` and `unsafe-inline`; server-rendered styles need the native SSR nonce option. The styled example loads a static local stylesheet; allow its origin in `style-src`.
 
-Imported HTML is trusted application code, including its bindings, custom elements and actions. Executable scripts, native event attributes and executable URLs are rejected, but these checks do not sanitize arbitrary third-party content. Render untrusted text through `textContent`. Keep the [core security contract](../docs/security.md), including Trusted Types, when integrating with a host. Verify the foundation's HTML parsing paths against your host's Trusted Types policy.
+Imported HTML is trusted application code, including its bindings, custom elements and actions. The default script policy rejects executable scripts, native event attributes and executable URLs; the explicit [script modes](#section-scripts-and-trusted-embeds) can permit more. These checks do not sanitize arbitrary third-party content. Render untrusted text through `textContent`. Keep the [core security contract](../docs/security.md), including Trusted Types, when integrating with a host. Script activation remains subject to the host's CSP and Trusted Types policy.

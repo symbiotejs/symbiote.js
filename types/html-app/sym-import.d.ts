@@ -1,4 +1,6 @@
 export class SymImport extends BaseClass {
+    set scripts(value: string | number | null | undefined);
+    get scripts(): string | number | null | undefined;
     set src(value: string | number | null | undefined);
     get src(): string | number | null | undefined;
     set requestTimeout(value: string | number | null | undefined);
@@ -14,7 +16,7 @@ export class SymImport extends BaseClass {
     } | null): void;
     cancel(): void;
     schedule(): void;
-    mount(fragment: DocumentFragment, source?: ReturnType<typeof importSource>): void;
+    mount(fragment: DocumentFragment, source?: ReturnType<typeof importSource>): FragmentContent;
     unmount(): void;
     load(): Promise<void>;
     #private;
@@ -22,4 +24,5 @@ export class SymImport extends BaseClass {
 export default SymImport;
 import BaseClass from './BaseClass.js';
 import { importSource } from './fragment-source.js';
+import { FragmentContent } from './fragment-content.js';
 //# sourceMappingURL=sym-import.d.ts.map

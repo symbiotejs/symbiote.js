@@ -98,7 +98,7 @@ Use `sym-import` for HTML responses:
 <sym-import src="/profile/view"><p>Loading profile...</p></sym-import>
 ```
 
-The endpoint can serve a static fragment or generate HTML dynamically. Imported bindings use the import owner's context; nested components can own their state. Keep long-lived shared contexts outside replaceable fragments. Imports accept trusted application templates; render untrusted text through text bindings. See the [HTML fragment contract](../html-app/README.md#html-fragments).
+The endpoint can serve a static fragment or generate HTML dynamically. Imported bindings use the import owner's context; nested components can own their state. Keep long-lived shared contexts outside replaceable fragments. Imports accept trusted application templates; render untrusted text through text bindings. By default, executable scripts and embeds are rejected. Opt into `scripts="integrity"` for external modules with SRI, or `scripts="unsafe"` for fully trusted scripts, frames and other markup. See the [HTML fragment contract](../html-app/README.md#html-fragments) and [section script modes](../html-app/README.md#section-scripts-and-trusted-embeds).
 
 ## Navigation and saving
 

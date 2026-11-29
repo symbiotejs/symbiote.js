@@ -26,6 +26,10 @@ If the application needs rich HTML, sanitize it through a reviewed HTML sanitiza
 
 State merging accepts arbitrary keys, including context prefixes and handler properties. Map external records to an explicit set of application fields before assigning `$`; do not spread an unvalidated API response or parsed object into component state.
 
+## HTML-app imports
+
+The optional HTML-app importer accepts trusted application templates. Its default `scripts="none"` mode rejects executable scripts, event attributes and embeds. `scripts="integrity"` permits external modules with SRI while retaining the other checks. `scripts="unsafe"` explicitly bypasses fragment-content validation for fully trusted applications; it does not bypass browser security policies. Neither mode sandboxes approved code. See [section scripts and trusted embeds](../html-app/README.md#section-scripts-and-trusted-embeds) for inheritance, integrity scope and lifecycle limitations.
+
 ## Trusted Types
 
 Symbiote.js uses a policy named `symbiote` for its template `innerHTML` writes when [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API) is available. The policy passes the HTML through unchanged; it provides a Trusted Types value, not sanitization or a general XSS defense.

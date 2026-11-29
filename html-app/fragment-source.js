@@ -1,7 +1,8 @@
 import { sourceURL, SourceError } from './fetch-source.js';
 import { parseInitialData } from './initial-data.js';
+import { scriptPolicy, validateModule } from './fragment-scripts.js';
 
-/** @type {WeakMap<Node, { url: string, chain: string[] }>} */
+/** @type {WeakMap<Node, { url: string, chain: string[], scripts?: import('./fragment-scripts.js').ScriptMode }>} */
 export let fragmentSources = new WeakMap();
 
 /** @param {Node} owner */
@@ -52,8 +53,9 @@ let blockedElements = new Set([
  * @param {string} value
  * @param {string} base
  * @param {string} name
+ * @param {boolean} [unsafe]
  */
-function fragmentURL(value, base, name) {
+function fragmentURL(value, base, name, unsafe = false) {
   let url = new URL(value, base);
   let allowed = [
     'http:',
@@ -62,7 +64,7 @@ function fragmentURL(value, base, name) {
   if (name === 'href') {
     allowed.push('mailto:', 'tel:');
   }
-  if (!allowed.includes(url.protocol) || url.username || url.password) {
+  if (!unsafe && (!allowed.includes(url.protocol) || url.username || url.password)) {
     throw new SourceError('UNSAFE_TEMPLATE', 'Fragment URL attributes require non-executable URLs without credentials.');
   }
   // Fragment links, including SVG references, target the composed document.
@@ -75,8 +77,9 @@ function fragmentURL(value, base, name) {
  * or at the end of the URL token (the native source-set tokenization rule).
  * @param {string} value
  * @param {string} base
+ * @param {boolean} [unsafe]
  */
-function sourceSet(value, base) {
+function sourceSet(value, base, unsafe = false) {
   let candidates = [];
   let rest = value;
   while (rest.trim()) {
@@ -92,7 +95,7 @@ function sourceSet(value, base) {
       descriptor = (end < 0 ? rest : rest.slice(0, end)).trim();
       rest = end < 0 ? '' : rest.slice(end + 1);
     }
-    candidates.push(fragmentURL(token.replace(/,+$/, ''), base, 'src') + (descriptor ? ' ' + descriptor : ''));
+    candidates.push(fragmentURL(token.replace(/,+$/, ''), base, 'src', unsafe) + (descriptor ? ' ' + descriptor : ''));
   }
   return candidates.join(', ');
 }
@@ -102,36 +105,42 @@ function sourceSet(value, base) {
  * This rejects common executable markup; it is not an untrusted-HTML sanitizer.
  * @param {DocumentFragment} root
  * @param {string} base
+ * @param {import('./fragment-scripts.js').ScriptMode} mode
  */
-function prepareElements(root, base) {
+function prepareElements(root, base, mode) {
+  let unsafe = mode === 'unsafe';
   for (let element of root.querySelectorAll('*')) {
     let name = element.localName.toLowerCase();
-    if (blockedElements.has(name)) {
+    if (!unsafe && blockedElements.has(name)) {
       throw new SourceError('UNSAFE_TEMPLATE', 'Fragments cannot embed browsing contexts, plugins or document metadata.');
     }
-    if (name === 'script') {
-      if (element.namespaceURI !== 'http://www.w3.org/1999/xhtml'
-        || element.getAttribute('type') !== 'application/json' || element.hasAttribute('src')) {
-        throw new SourceError('UNSAFE_TEMPLATE', 'Fragments accept inert JSON scripts only.');
+    if (!unsafe && name === 'sym-import') { scriptPolicy(element, mode); }
+    if (!unsafe && name === 'script') {
+      if (element.namespaceURI === 'http://www.w3.org/1999/xhtml'
+        && element.getAttribute('type') === 'application/json' && !element.hasAttribute('src')) {
+        parseInitialData(element.textContent || '');
+      } else if (mode === 'integrity') {
+        validateModule(element);
+      } else {
+        throw new SourceError('UNSAFE_TEMPLATE', 'Fragments accept inert JSON scripts only unless scripts are explicitly enabled.');
       }
-      parseInitialData(element.textContent || '');
     }
     for (let attribute of element.getAttributeNames()) {
       let lower = attribute.toLowerCase();
-      if (lower.startsWith('on') || lower === 'srcdoc') {
+      if (!unsafe && (lower.startsWith('on') || lower === 'srcdoc')) {
         throw new SourceError('UNSAFE_TEMPLATE', 'Use declarative bindings instead of executable HTML attributes.');
       }
       let value = element.getAttribute(attribute);
-      if (urlAttributes.has(lower) && value.trim()) {
-        element.setAttribute(attribute, fragmentURL(value, base, lower));
+      if ((urlAttributes.has(lower) || unsafe && ['data', 'codebase'].includes(lower)) && value.trim()) {
+        element.setAttribute(attribute, fragmentURL(value, base, lower, unsafe));
       } else if (lower === 'srcset' || lower === 'imagesrcset') {
-        element.setAttribute(attribute, sourceSet(value, base));
+        element.setAttribute(attribute, sourceSet(value, base, unsafe));
       } else if (lower === 'ping' && value.trim()) {
-        element.setAttribute(attribute, value.trim().split(/\s+/).map((url) => fragmentURL(url, base, lower)).join(' '));
+        element.setAttribute(attribute, value.trim().split(/\s+/).map((url) => fragmentURL(url, base, lower, unsafe)).join(' '));
       }
     }
     if (element instanceof HTMLTemplateElement) {
-      prepareElements(element.content, base);
+      prepareElements(element.content, base, mode);
     }
   }
 }
@@ -141,11 +150,12 @@ function prepareElements(root, base) {
  * @param {Document} document
  * @param {string} text
  * @param {string} base
+ * @param {import('./fragment-scripts.js').ScriptMode} [mode]
  */
-export function fragmentTemplate(document, text, base) {
+export function fragmentTemplate(document, text, base, mode = 'none') {
   let template = document.createElement('template');
   template.innerHTML = text;
-  prepareElements(template.content, base);
+  prepareElements(template.content, base, mode);
   return template.content;
 }
 
@@ -161,6 +171,7 @@ export function importSource(owner, source) {
   }
   return {
     url,
+    scripts: scriptPolicy(owner, parent.scripts),
     chain: [
       ...parent.chain,
       url,
