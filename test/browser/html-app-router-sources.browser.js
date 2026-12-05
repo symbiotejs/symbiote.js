@@ -81,3 +81,32 @@ test('invalid fetched routes report a load error before publication and support 
   })).toBeVisible();
   expect(await page.evaluate(() => document.querySelector('sym-router').$['+loadError'])).toBeNull();
 });
+
+test('route links inside imported views navigate the composed document', async ({
+  page,
+}) => {
+  await page.route('**/routes.json', (route) => route.fulfill({
+    json: data,
+  }));
+  await page.route('**/panels/settings.html', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<a href="?tasks" bind="onclick: [navigate]ROUTER">Open tasks</a>',
+  }));
+  await page.route('**/panels/tasks.html', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<p>Task list</p>',
+  }));
+  await mount(page);
+  let link = page.getByRole('link', {
+    name: 'Open tasks',
+  });
+  await expect(link).toHaveAttribute('href', '?tasks');
+  await page.evaluate(() => { window.sameDocument = true; });
+  await link.click();
+  await expect(page.getByRole('heading')).toHaveText('Tasks');
+  await expect(page.getByText('Task list', {
+    exact: true,
+  })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/test/browser/fixtures/html-app-sources.html');
+  expect(await page.evaluate(() => window.sameDocument)).toBe(true);
+});

@@ -118,6 +118,8 @@ test('relative assets, nested imports and JSON sources follow the containing fra
   await page.route('**/parts/outer.html', (route) => route.fulfill({
     contentType: 'text/html',
     body: '<a href="guide.html">Guide</a><svg><use href="#marker"></use></svg>'
+      + '<a href="?settings">Route</a><form action="?search"><button formaction="?save">Save</button></form>'
+      + '<link rel="help" href="?help">'
       + '<img alt="Asset" src="./picture.png" srcset="./small.png 1x, ./large.png 2x">'
       + '<sym-context ctx="REMOTE" src="./values.json"><output>{{label}}</output></sym-context>'
       + '<sym-import src="./nested/inner.html"></sym-import>',
@@ -141,6 +143,14 @@ test('relative assets, nested imports and JSON sources follow the containing fra
     name: 'Nested link',
   })).toHaveAttribute('href', /\/parts\/other\.html$/);
   await expect(page.locator('use')).toHaveAttribute('href', '#marker');
+  await expect(page.getByRole('link', {
+    name: 'Route',
+  })).toHaveAttribute('href', '?settings');
+  await expect(page.locator('form')).toHaveAttribute('action', '?search');
+  await expect(page.getByRole('button', {
+    name: 'Save',
+  })).toHaveAttribute('formaction', '?save');
+  await expect(page.locator('link[rel="help"]')).toHaveAttribute('href', /\/parts\/outer\.html\?help$/);
   await expect(page.locator('img')).toHaveAttribute('srcset', /\/parts\/small\.png 1x, http:\/\/[^ ]+\/parts\/large\.png 2x$/);
 });
 

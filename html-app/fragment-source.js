@@ -54,8 +54,9 @@ let blockedElements = new Set([
  * @param {string} base
  * @param {string} name
  * @param {boolean} [unsafe]
+ * @param {boolean} [navigation]
  */
-function fragmentURL(value, base, name, unsafe = false) {
+function fragmentURL(value, base, name, unsafe = false, navigation = false) {
   let url = new URL(value, base);
   let allowed = [
     'http:',
@@ -68,7 +69,9 @@ function fragmentURL(value, base, name, unsafe = false) {
     throw new SourceError('UNSAFE_TEMPLATE', 'Fragment URL attributes require non-executable URLs without credentials.');
   }
   // Fragment links, including SVG references, target the composed document.
-  return value.trim().startsWith('#') ? value : url.href;
+  // Query-only navigation targets address its routes in the same way.
+  let text = value.trim();
+  return text.startsWith('#') || navigation && text.startsWith('?') ? value : url.href;
 }
 
 /**
@@ -132,7 +135,8 @@ function prepareElements(root, base, mode) {
       }
       let value = element.getAttribute(attribute);
       if ((urlAttributes.has(lower) || unsafe && ['data', 'codebase'].includes(lower)) && value.trim()) {
-        element.setAttribute(attribute, fragmentURL(value, base, lower, unsafe));
+        let navigation = lower === 'href' ? name === 'a' || name === 'area' : lower === 'action' || lower === 'formaction';
+        element.setAttribute(attribute, fragmentURL(value, base, lower, unsafe, navigation));
       } else if (lower === 'srcset' || lower === 'imagesrcset') {
         element.setAttribute(attribute, sourceSet(value, base, unsafe));
       } else if (lower === 'ping' && value.trim()) {
