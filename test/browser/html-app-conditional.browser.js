@@ -236,3 +236,27 @@ test('DOM disposal removes only the content owner tools from the public WebMCP c
     removed: true,
   });
 });
+
+test('components inside nested conditionals render their template once per mount', async ({
+  page,
+}) => {
+  let counts = await page.evaluate(async () => {
+    let {
+      Symbiote,
+      html,
+    } = await import('/core/index.js');
+    class ConditionalChild extends Symbiote {}
+    ConditionalChild.template = html`<b>One</b><i>Two</i>`;
+    ConditionalChild.reg('conditional-child');
+    document.body.innerHTML = '<sym-context ctx="NESTED"><script type="application/json">{"on":true}</script>'
+      + '<sym-conditional when="NESTED/on"><conditional-child id="single"></conditional-child></sym-conditional>'
+      + '<sym-conditional when="NESTED/on"><sym-conditional when="NESTED/on"><conditional-child id="nested"></conditional-child></sym-conditional></sym-conditional>'
+      + '</sym-context>';
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return [...document.querySelectorAll('conditional-child')].map((element) => element.id + ':' + element.children.length);
+  });
+  expect(counts).toEqual([
+    'single:2',
+    'nested:2',
+  ]);
+});

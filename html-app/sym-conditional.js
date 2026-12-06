@@ -62,8 +62,10 @@ export class SymConditional extends BaseClass {
    */
   render(template, shadow) {
     this.restoreContent();
-    this.#blueprint = this.ownerDocument.createDocumentFragment();
-    this.#blueprint.append(...this.childNodes);
+    // Nested components may already have rendered into the live children before this deferred render.
+    // Copy the authored markup instead, so each mount renders those components exactly once.
+    this.#blueprint = this.authoredContent();
+    this.replaceChildren();
     let custom = this.allowCustomTemplate;
     this.allowCustomTemplate = false;
     try {
