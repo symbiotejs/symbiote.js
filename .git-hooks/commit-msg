@@ -1,0 +1,19 @@
+#!/bin/sh
+. "$(dirname "$0")/identity.sh"
+
+message=$(grep -v '^#' "$1")
+
+for email in $(printf '%s\n' "$message" | grep -oE '[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'); do
+  if [ "$(lower "$email")" != "$(lower "$allowed_email")" ]; then
+    reject "the message mentions another identity: $email"
+  fi
+done
+
+foreign_trailers=$(printf '%s\n' "$message" | grep -iE '^[[:alpha:]][[:alnum:]-]*-by:' | grep -viF "$allowed_email")
+if [ -n "$foreign_trailers" ]; then
+  reject "the message has attribution trailers without the global Git identity: $foreign_trailers"
+fi
+
+if printf '%s\n' "$message" | grep -iqE 'generated (with|by)|🤖'; then
+  reject "the message contains a tool attribution."
+fi
