@@ -11,7 +11,7 @@ export class PubSub<T extends Record<string, unknown>> {
     add(prop: string, val: unknown, rewrite?: boolean): void;
     pub(prop: keyof T, val: unknown): void;
     get proxy(): T;
-    multiPub(updObj: T): void;
+    multiPub(updObj: Partial<T>): void;
     delete(prop: keyof T): void;
     notify(prop: keyof T, val: any): void;
     sub(prop: keyof T, callback: (val: unknown) => void, init?: boolean, wait?: boolean): {

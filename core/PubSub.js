@@ -322,7 +322,7 @@ export class PubSub {
     return this.#proxy;
   }
 
-  /** @param {T} updObj */
+  /** @param {Partial<T>} updObj */
   multiPub(updObj) {
     for (let prop in updObj) {
       this.pub(prop, updObj[prop]);
