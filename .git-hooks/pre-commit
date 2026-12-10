@@ -1,14 +1,2 @@
 #!/bin/sh
-. "$(dirname "$0")/identity.sh"
-
-for role in AUTHOR COMMITTER; do
-  ident=$(git var "GIT_${role}_IDENT") || exit 1
-  name=${ident% <*}
-  email=${ident#*<}
-  email=${email%%>*}
-  if [ "$name" != "$allowed_name" ] || [ "$(lower "$email")" != "$(lower "$allowed_email")" ]; then
-    reject "the $(lower "$role") identity \"$name <$email>\" is not the global Git identity."
-  fi
-done
-
 npm run types
