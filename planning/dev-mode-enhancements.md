@@ -2,7 +2,7 @@
 
 Goal: make `Symbiote.devMode` and `core/devMessages.js` behave as documented, fix incorrect diagnostics, and reduce console noise.
 
-Status: stages 1-5 done, stage 5 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
+Status: all stages done, stage 6 awaiting review. Follow-ups outside this repo remain. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
 
 ## Findings
 
@@ -58,22 +58,18 @@ Status: stages 1-5 done, stage 5 awaiting review. Stages run one at a time; open
 - `__SYMBIOTE_DEV_LOG` stays the internal channel between `warn.js` and `devMessages.js`.
 - Documentation moved to stage 6.
 
-### Stage 6. Documentation
+### Stage 6. Documentation (done)
 
-- Rewrite `docs/dev-mode.md`: the two switches and what each prints, print-once behavior, `Symbiote.onDevMessage()` (test runner and overlay examples), a list of codes with an anchor per code (`#w11`) containing cause and fix, a statement that codes are stable and never reused, the production loading pattern (`if (import.meta.env.DEV) await import(...)` or removing the import).
-- Point `devMessages.js` links to the per-code anchors.
-- Fix `docs/pubsub.md` and the README line; check devMode mentions in `css-data.md`, `ssr.md`, `templates.md`, `typescript.md` and `skills/symbiote/SKILL.md`.
-- Cross-link with `docs/common-mistakes.md`.
+- Decision: message links stay on `main`, not a version tag.
+- `docs/dev-mode.md` rewritten: the two switches, what is printed with and without them, print-once, conditional loading for development, `Symbiote.onDevMessage()` with test runner and overlay examples, a section per code (`#w1` ... `#w18`, `#e15`) with cause and fix, and the stable-codes statement.
+- `devMessages.js` links point to the code's section in `dev-mode.md`; W9, W14 and E15 texts match the docs.
+- Fixed `docs/pubsub.md` (no `PubSub.devMode`), clarified `docs/typescript.md`, linked W6 from `docs/common-mistakes.md`. Other mentions (`README.md`, `css-data.md`, `ssr.md`, `templates.md`, `context.md`, `skills/symbiote/SKILL.md`) are accurate after stage 1.
 
 ## Validation
 
 - `npm run types` and `npm run test:unit` for every stage.
 - Browser tests covering touched processors (`component`, `itemize`, `ssr`, `iso`, `webmcp`) for stages 2 and 4.
 - Manual check of browser console formatting for stage 4.
-
-## Open decisions
-
-- Stage 6: keep doc links on `main`, or link to the installed version tag?
 
 ## Follow-ups outside this repo
 

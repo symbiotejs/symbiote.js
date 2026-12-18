@@ -1,59 +1,177 @@
 # Dev Mode
 
-Enable verbose warnings during development to catch common mistakes early.
+Symbiote reports common mistakes as numbered warnings (`W1`, `W2`, ...) and errors (`E15`). Codes are stable: a code is never reused for a different problem.
 
-## Enabling
+## Two switches
+
+Dev mode and readable messages are separate:
+
+- `Symbiote.devMode = true` turns on the dev-only checks and prints every code with its raw arguments, e.g. `[Symbiote W11] my-tag titel title`.
+- `import '@symbiotejs/symbiote/core/devMessages.js'` adds readable messages with a link to the matching section below, and turns `devMode` on.
 
 ```js
+// development: readable messages and all checks
+import '@symbiotejs/symbiote/core/devMessages.js';
+
+// or: all checks, short codes only
 Symbiote.devMode = true;
 ```
 
-This also sets `PubSub.devMode = true`.
+Without either, only codes that indicate a broken app are printed, as one short line each. The message text lives in `devMessages.js`, so production bundles carry numeric codes only.
 
-## Dev messages module
+## What is printed
 
-All warning and error messages are stored in an optional module. Without it, warnings print short numeric codes like `[Symbiote W5]`. Import the dev messages module once to get full human-readable messages and automatically enable `devMode`:
+- Always, also in production: [W4](#w4), [W5](#w5), [W8](#w8), [W9](#w9), [W13](#w13), [E15](#e15), [W16](#w16).
+- In dev mode or with `devMessages.js`: [W1](#w1), [W3](#w3), [W14](#w14), [W17](#w17), [W18](#w18).
+- Checked only in dev mode: [W2](#w2), [W6](#w6), [W7](#w7), [W10](#w10), [W11](#w11), [W12](#w12).
+
+Each message is printed once per page load. A repeat is a message with the same code for the same component (or context) and key. In the browser, component warnings end with the element itself, so it can be inspected from the console.
+
+## Loading messages in development only
+
+A side-effect import is never removed by tree-shaking. Remove it from production builds, or load it conditionally with your bundler's dev flag:
 
 ```js
-import '@symbiotejs/symbiote/core/devMessages.js';
+if (import.meta.env.DEV) {
+  await import('@symbiotejs/symbiote/core/devMessages.js');
+}
 ```
 
-This single import enables the full dev experience — both verbose messages and dev-only diagnostics. It is typically added in your development entry point and removed (or excluded via tree-shaking) for production builds.
+## Listening to messages
 
-## Warning codes reference
+`Symbiote.onDevMessage(listener)` receives every reported message, including repeats and codes the console mutes. Console output is not affected. It returns an unsubscribe function.
 
-| Code | Type | Guard | Description |
-|------|------|-------|-------------|
-| W1 | warn | always | PubSub: cannot read/publish/subscribe — property not found |
-| W2 | warn | devMode | PubSub: type change detected on publish |
-| W3 | warn | always | PubSub: context already registered |
-| W4 | warn | always | PubSub: context not found |
-| W5 | warn | always | Custom template selector not found |
-| W6 | warn | devMode | `*prop` used without `ctx` attribute or `--ctx` CSS variable |
-| W7 | warn | devMode | Shared prop already has a value — keeping existing |
-| W8 | warn | always | Tag already registered with a different class |
-| W9 | warn | always | CSS data parse error |
-| W10 | warn | devMode | CSS data binding will not read computed styles during SSR |
-| W11 | warn | devMode | Binding key not found in `init$` (auto-initialized to `null`) |
-| W12 | warn | devMode | Text-node binding has no hydration attribute in SSR/ISO mode |
-| W13 | warn | always | AppRouter message |
-| W14 | warn | always | History API is not available |
-| E15 | error | always | `this` used in template interpolation |
-| W16 | warn | always | Itemize data must be Array or Object |
+Each message is `{ type, code, id, args, source }`: `type` is `'warn'` or `'error'`, `id` is the printed code (`'W11'`), `source` is the component or owner when known.
 
-## Usage
-
-Enable `devMode` and load messages in development, omit for production:
+Fail a test on any warning:
 ```js
-// development — one import does it all
-import '@symbiotejs/symbiote/core/devMessages.js';
+let messages = [];
+let unsubscribe = Symbiote.onDevMessage((message) => messages.push(message));
 
-// or, if you only want devMode without full messages:
-Symbiote.devMode = true;
+// render and interact
 
-// production — no overhead, all dev checks are fully gated,
-// messages module is not loaded
+unsubscribe();
+assert.deepEqual(messages.map((message) => message.id), []);
 ```
+
+Highlight the components that warn:
+```js
+Symbiote.onDevMessage(({ source }) => {
+  source?.style?.setProperty('outline', '2px dashed red');
+});
+```
+
+A listener that throws is logged with `console.error` and does not interrupt rendering.
+
+## Codes
+
+### W1
+
+PubSub cannot read, publish, subscribe to, or delete a property: it is not declared in the context. Also reported when a computed (`+`) property has no function to compute with, or is published with a value that is not a function.
+
+Fix: declare the property in `init$` or in the `PubSub.registerCtx()` schema, and check its spelling. See [PubSub](./pubsub.md).
+
+### W2
+
+A published value changed its type, e.g. from `string` to `number`. Changes from or to `null` are allowed.
+
+Fix: keep one type per property; use `null` for "no value". See [PubSub](./pubsub.md).
+
+### W3
+
+`PubSub.registerCtx()` was called with a name that is already registered. The existing context is returned and the new schema is ignored.
+
+Fix: use `PubSub.getCtx()` to reach an existing context, or delete it first. See [Context](./context.md).
+
+### W4
+
+`PubSub.getCtx()` did not find a context with this name. The message lists the registered names.
+
+Fix: register the context before it is read, and check the name. Pass `false` as the second argument when a missing context is expected. See [Context](./context.md).
+
+### W5
+
+The template selector in `use-template` (or the itemize item template) matched no `<template>`. The component (or list) falls back to its default template.
+
+Fix: check the selector and make sure the template is in the document before the component connects. See [Templates](./templates.md).
+
+### W6
+
+A component declares `*` (shared) properties but has no `ctx` attribute and no `--ctx` CSS variable, so nothing is shared.
+
+Fix: set `ctx="name"` or `--ctx`. See [Context](./context.md) and [Common mistakes](./common-mistakes.md).
+
+### W7
+
+Two components declare different defaults for the same shared property in the same context. The first registered default is used, so the result depends on registration order (DOM order, lazy loading, routing). Defaults are compared with the first registered default, not the current value; equal `[]` or `{}` literals count as the same.
+
+Fix: declare the same default everywhere, or declare it in one component only. See [Context](./context.md).
+
+### W8
+
+A tag name is already registered with a different class. The second registration is skipped.
+
+Fix: use unique tag names. This also happens when two copies of a component module (or of Symbiote) are loaded. See [Get started](./get-started.md).
+
+### W9
+
+A CSS custom property used as CSS data could not be parsed. Values must be a JSON number or a quoted string: `--layout: 'stack'`, not `--layout: stack`.
+
+Fix: quote string values and check that the property is defined. See [CSS data](./css-data.md).
+
+### W10
+
+A CSS data binding in an `ssrMode` or `isoMode` component. Computed styles are not available during SSR, so the init value is used on the server.
+
+Fix: make the `cssInit$` value a sensible server-side default. See [CSS data](./css-data.md).
+
+### W11
+
+A template binding key is not declared in `init$`, as a class property, or as a method. It was initialized with `null`; this is usually a typo. The message lists the known keys.
+
+Fix: declare the key or correct its spelling. See [Properties](./properties.md).
+
+### W12
+
+A text-node binding (`{{prop}}`) in an `ssrMode` or `isoMode` component. It renders on the server but has no hydration marker, so it will not update on the client.
+
+Fix: use `${{textContent: 'prop'}}` for text that must stay reactive. See [SSR](./ssr.md).
+
+### W13
+
+AppRouter could not resolve or load a route: no route matched and no default or error route is configured, a route is unknown, or a lazy route failed to load.
+
+Fix: add the route, or a route with `default: true` or `error: true`. See [Routing](./routing.md).
+
+### W14
+
+`history.pushState()` failed in `AppRouter.reflect()`, e.g. in a sandboxed frame or on `file://`. The page title is updated, the URL is not.
+
+Fix: serve the app over HTTP(S). See [Routing](./routing.md).
+
+### E15
+
+An `html` template interpolated `null` or `undefined`, usually from `${this.prop}`. Templates are context-free: they are created once per class, not per instance.
+
+Fix: use binding descriptors, e.g. `${{textContent: 'prop'}}`. See [Templates](./templates.md).
+
+### W16
+
+Itemize received data that is neither an array nor an object.
+
+Fix: publish an array or an object to the list property. See [List rendering](./list-rendering.md).
+
+### W17
+
+A WebMCP tool's `when()` callback threw. The tool is not registered until `when()` returns a truthy value.
+
+Fix: correct the `when()` callback; the error is included in the message. See [WebMCP](./webmcp.md).
+
+### W18
+
+The browser's native `registerTool()` rejected a WebMCP tool. The tool stays in the Symbiote registry but is not exposed natively.
+
+Fix: check the error in the message, e.g. an invalid name or input schema. See [WebMCP](./webmcp.md).
 
 ---
 

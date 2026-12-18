@@ -148,7 +148,7 @@ html`<child-el ${{'$.childProp': 'parentProp'}}></child-el>`
 
 ## 6. Using `*prop` without a `ctx` attribute or `--ctx` CSS variable
 
-Shared context properties (`*`-prefix) require a context name to be set on the component — either via the `ctx` HTML attribute or the `--ctx` CSS custom property. Without one, `*` props silently have no effect (dev mode warns).
+Shared context properties (`*`-prefix) require a context name to be set on the component — either via the `ctx` HTML attribute or the `--ctx` CSS custom property. Without one, `*` props silently have no effect (dev mode warns with [W6](./dev-mode.md#w6)).
 
 ```html
 <!-- WRONG — no context name, *files is never shared -->

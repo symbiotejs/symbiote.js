@@ -12,17 +12,17 @@ let S = {
   reset: 'color:inherit',
 };
 
-let DOCS = 'https://github.com/symbiotejs/symbiote.js/blob/main/docs/';
+let DOCS = 'https://github.com/symbiotejs/symbiote.js/blob/main/docs/dev-mode.md';
 
 /**
  * @param {string} code - e.g. 'W1' or 'E15'
  * @param {string} body - message body
- * @param {string} doc - doc page name
  * @param {string} [tag] - component tag name
  */
-function fmt(code, body, doc, tag) {
+function fmt(code, body, tag) {
+  let link = `${DOCS}#${code.toLowerCase()}`;
   if (!isBrowserConsole()) {
-    return `[Symbiote ${code}]${tag ? ` <${tag}>:` : ''} ${body}\n→ ${DOCS}${doc}.md`;
+    return `[Symbiote ${code}]${tag ? ` <${tag}>:` : ''} ${body}\n→ ${link}`;
   }
   let isErr = code.startsWith('E');
   let parts = `%c Symbiote %c ${code} %c`;
@@ -31,7 +31,7 @@ function fmt(code, body, doc, tag) {
     parts += ` %c<${tag}>%c`;
     styles.push(S.tag, S.reset);
   }
-  parts += ` ${body}\n%c→ ${DOCS}${doc}.md`;
+  parts += ` ${body}\n%c→ ${link}`;
   styles.push(S.dim);
   return [parts, ...styles];
 }
@@ -55,56 +55,56 @@ function preview(val) {
 let messages = new Map([
   // PubSub
   [1, (uid, action, prop) =>
-    fmt('W1', `PubSub (${uid}): cannot ${action}. Property: "${prop}"`, 'pubsub')],
+    fmt('W1', `PubSub (${uid}): cannot ${action}. Property: "${prop}"`)],
   [2, (uid, prop, prevType, newType, prev, next) =>
-    fmt('W2', `PubSub (${uid}): type change for "${prop}" [${prevType} → ${newType}]. Previous: ${preview(prev)} | New: ${preview(next)}`, 'pubsub')],
+    fmt('W2', `PubSub (${uid}): type change for "${prop}" [${prevType} → ${newType}]. Previous: ${preview(prev)} | New: ${preview(next)}`)],
   [3, (uid) =>
-    fmt('W3', `PubSub: context "${uid}" is already registered. Returning existing instance.`, 'context')],
+    fmt('W3', `PubSub: context "${uid}" is already registered. Returning existing instance.`)],
   [4, (uid, keys) =>
-    fmt('W4', `PubSub: context "${uid}" not found. Available: [${keys}]`, 'context')],
+    fmt('W4', `PubSub: context "${uid}" not found. Available: [${keys}]`)],
 
   // Symbiote
   [5, (localName, selector) =>
-    fmt('W5', `custom template "${selector}" not found.`, 'templates', localName)],
+    fmt('W5', `custom template "${selector}" not found.`, localName)],
   [6, (localName, sharedName) =>
-    fmt('W6', `uses *${sharedName} without ctx attribute or --ctx CSS variable. Set ctx="name" or --ctx to share state.`, 'context', localName)],
+    fmt('W6', `uses *${sharedName} without ctx attribute or --ctx CSS variable. Set ctx="name" or --ctx to share state.`, localName)],
   [7, (localName, sharedName) =>
-    fmt('W7', `default for shared prop "${sharedName}" differs from the first registered default. The first one is used, so the result depends on registration order.`, 'context', localName)],
+    fmt('W7', `default for shared prop "${sharedName}" differs from the first registered default. The first one is used, so the result depends on registration order.`, localName)],
   [8, (tagName, existingClass, newClass) =>
-    fmt('W8', `already registered (class: ${existingClass}). Re-registration with "${newClass}" — skipped.`, 'get-started', tagName)],
+    fmt('W8', `already registered (class: ${existingClass}). Re-registration with "${newClass}" — skipped.`, tagName)],
   [9, (localName, propName) =>
-    fmt('W9', `CSS data parse error for "${propName}". Check that the CSS custom property is defined.`, 'css-data', localName)],
+    fmt('W9', `CSS data parse error for "${propName}". Use a JSON number or a quoted string, and check that the CSS custom property is defined.`, localName)],
   [10, (localName, propName) =>
-    fmt('W10', `CSS data binding "${propName}" will not read computed styles during SSR. The init value will be used instead.`, 'css-data', localName)],
+    fmt('W10', `CSS data binding "${propName}" will not read computed styles during SSR. The init value will be used instead.`, localName)],
 
   // tpl-processors
   [11, (localName, valKey, knownKeys) =>
-    fmt('W11', `binding key "${valKey}" not found in init$ (auto-initialized to null). Known keys: [${knownKeys}]`, 'properties', localName)],
+    fmt('W11', `binding key "${valKey}" not found in init$ (auto-initialized to null). Known keys: [${knownKeys}]`, localName)],
   [12, (localName, prop) =>
     fmt('W12', `text-node binding "{{${prop}}}" has no hydration attribute. `
       + 'In ssrMode/isoMode it will be rendered by the server but won\'t update on the client. '
-      + 'Use property binding (${{textContent: \'' + prop + '\'}}) for hydratable text.', 'ssr', localName)],
+      + 'Use property binding (${{textContent: \'' + prop + '\'}}) for hydratable text.', localName)],
 
   // AppRouter
   [13, (msg) =>
-    fmt('W13', msg, 'routing')],
+    fmt('W13', msg)],
   [14, () =>
-    fmt('W14', 'History API is not available.', 'routing')],
+    fmt('W14', 'history.pushState() failed: the URL is not updated.')],
 
   // html
   [15, (val) =>
-    fmt('E15', `\`this\` used in template interpolation (value: ${val}). `
-      + 'Templates are context-free — use ${{ prop: \'stateKey\' }} binding syntax instead.', 'templates')],
+    fmt('E15', `empty value or \`this\` used in template interpolation (value: ${val}). `
+      + 'Templates are context-free: use ${{ prop: \'stateKey\' }} binding syntax instead.')],
 
   // itemizeProcessor
   [16, (localName, dataType, data) =>
-    fmt('W16', `itemize data must be Array or Object, got ${dataType}: ${data}`, 'list-rendering', localName)],
+    fmt('W16', `itemize data must be Array or Object, got ${dataType}: ${data}`, localName)],
 
   // WebMCP
   [17, (toolName, err) =>
-    fmt('W17', `WebMCP tool "${toolName}": when() failed, the tool is not registered. ${err}`, 'webmcp')],
+    fmt('W17', `WebMCP tool "${toolName}": when() failed, the tool is not registered. ${err}`)],
   [18, (toolName, err) =>
-    fmt('W18', `WebMCP tool "${toolName}": native registerTool() failed. ${err}`, 'webmcp')],
+    fmt('W18', `WebMCP tool "${toolName}": native registerTool() failed. ${err}`)],
 ]);
 
 /**

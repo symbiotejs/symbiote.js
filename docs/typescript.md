@@ -199,7 +199,7 @@ To catch mistakes that TypeScript cannot reliably see in runtime-agnostic templa
 import '@symbiotejs/symbiote/core/devMessages.js';
 ```
 
-Or enable only the flags:
+Or enable the checks with short codes only:
 ```js
 Symbiote.devMode = true;
 ```

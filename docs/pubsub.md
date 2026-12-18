@@ -150,9 +150,9 @@ myDataCtx.notify('propertyName');
 
 ## Dev mode
 
-Enable `PubSub.devMode` for verbose warnings (type mismatches, missing properties):
+Dev mode reports PubSub mistakes such as missing properties ([W1](./dev-mode.md#w1)) and type changes on publish ([W2](./dev-mode.md#w2)):
 ```js
-Symbiote.devMode = true; // also sets PubSub.devMode
+Symbiote.devMode = true;
 ```
 
 See [Dev Mode](./dev-mode.md) for details.
