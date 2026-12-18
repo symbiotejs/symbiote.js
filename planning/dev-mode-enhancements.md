@@ -2,7 +2,7 @@
 
 Goal: make `Symbiote.devMode` and `core/devMessages.js` behave as documented, fix incorrect diagnostics, and reduce console noise.
 
-Status: stage 1 done, awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
+Status: stages 1-2 done, stage 2 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
 
 ## Findings
 
@@ -26,12 +26,13 @@ Status: stage 1 done, awaiting review. Stages run one at a time; open decisions 
 - Fix the false W4 on WebMCP import: the registry lookup in `core/webmcp.js` now passes `notify = false`.
 - E15 fires on any `null`/`undefined` interpolation, so its production text names both causes.
 
-### Stage 2. Diagnostic correctness
+### Stage 2. Diagnostic correctness (done)
 
-- W2: replace `JSON.stringify` with a safe preview helper that never throws (circular, BigInt, DOM nodes, long values truncated).
-- W7: warn only when the existing value and the new default differ for primitives, or when the new object/array default is non-empty and not structurally equal (cheap shallow check). Exact rule to be confirmed during implementation.
-- W11: resolve the value through the parsed context (`Symbiote.parseProp`) instead of `localCtx`; skip `@attr` bindings.
-- Regression tests in `test/node` or `test/browser` for each of the three bugs.
+- W2: `PubSub` passes raw values; `devMessages.js` formats them with a preview that never throws (circular, BigInt, long values truncated).
+- W7 (decision: option 1): `core/sharedDefaultCheck.js` compares each shared default with the first default registered for the same key and context, not with the current value. Primitives by `Object.is`, plain arrays and objects shallowly. Nested literals still differ. Once-per-key reporting is left to stage 3.
+- W11: resolves the value through `fnCtx.$` (the binding's own context) and skips `@attr` bindings.
+- Fix W1 on every publish to a named context: the WebMCP `contextChanged` hook now checks `owners.has()` before reading.
+- Regression tests: `test/node/warn.test.js` (W2, WebMCP lookups), `test/browser/dev-mode.browser.js` (W7, W11).
 
 ### Stage 3. Noise control
 
@@ -64,7 +65,6 @@ Status: stage 1 done, awaiting review. Stages run one at a time; open decisions 
 
 ## Open decisions
 
-- Stage 2, W7: drop the warning for object/array defaults entirely, or keep a shallow structural comparison?
 - Stage 3: dedupe always, or only when `devMode` is on (production `CRITICAL` lines would still repeat)?
 - Stage 5: document the existing global, or add `Symbiote.onDevMessage(fn)`?
 - Stage 6: keep doc links on `main`, or link to the installed version tag?

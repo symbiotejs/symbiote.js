@@ -1,4 +1,5 @@
 declare function fmt(code: string, body: string, doc: string, tag?: string): string | string[];
+declare function preview(val: any): string;
 declare let isBrowser: boolean;
 declare namespace S {
     let badge: string;

@@ -63,7 +63,7 @@ function domBindProcessor(fr, fnCtx) {
         if (!fnCtx.has(valKey) && fnCtx.allowTemplateInits) {
           initPropFallback(fnCtx, valKey);
           // Dev-only: warn about bindings that aren't in init$ (likely typos)
-          if (fnCtx.localCtx.read(valKey) === null && devState.devMode) {
+          if (devState.devMode && !valKey.startsWith(DICT.ATTR_BIND_PX) && fnCtx.$[valKey] === null) {
             let known = Object.keys(fnCtx.init$).filter((k) => !k.startsWith('+'));
             warnMsg(11, fnCtx.localName, valKey, known.join(', '));
           }

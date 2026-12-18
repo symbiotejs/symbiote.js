@@ -130,6 +130,10 @@
       "types": "./types/core/resolveTemplate.d.ts",
       "default": "./core/resolveTemplate.js"
     },
+    "./core/sharedDefaultCheck.js": {
+      "types": "./types/core/sharedDefaultCheck.d.ts",
+      "default": "./core/sharedDefaultCheck.js"
+    },
     "./core/slotProcessor.js": {
       "types": "./types/core/slotProcessor.d.ts",
       "default": "./core/slotProcessor.js"

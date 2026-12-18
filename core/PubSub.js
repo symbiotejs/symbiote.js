@@ -291,7 +291,7 @@ export class PubSub {
       return;
     }
     if (devState.devMode && !(this.store[prop] === null || val === null) && typeof this.store[prop] !== typeof val) {
-      warnMsg(2, String(this.uid || 'local'), String(prop), typeof this.store[prop], typeof val, JSON.stringify(this.store[prop]), JSON.stringify(val));
+      warnMsg(2, String(this.uid || 'local'), String(prop), typeof this.store[prop], typeof val, this.store[prop], val);
     }
     this.store[prop] = val;
     if (String(prop).startsWith(DICT.COMPUTED_PX) && this.callbackMap[prop]) {

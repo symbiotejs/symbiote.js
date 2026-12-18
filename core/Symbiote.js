@@ -6,6 +6,7 @@ import { setNestedProp } from '../utils/setNestedProp.js';
 import { prepareStyleSheet } from '../utils/prepareStyleSheet.js';
 import { parseProp } from './parseProp.js';
 import { extensions } from './extensions.js';
+import { checkSharedDefault } from './sharedDefaultCheck.js';
 
 import PROCESSORS from './tpl-processors.js';
 import { resolveTemplate } from './resolveTemplate.js';
@@ -453,11 +454,8 @@ export class Symbiote extends HTMLElement {
             warnMsg(6, this.localName, sharedName);
           }
         } else {
-          if (Symbiote.devMode && this.sharedCtx.has(sharedName)) {
-            let existing = this.sharedCtx.read(sharedName);
-            if (existing !== sharedVal && typeof sharedVal !== 'function') {
-              warnMsg(7, this.localName, sharedName);
-            }
+          if (Symbiote.devMode) {
+            checkSharedDefault(this.sharedCtx, this.localName, sharedName, sharedVal);
           }
           this.sharedCtx.add(sharedName, sharedVal);
         }

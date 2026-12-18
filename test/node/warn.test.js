@@ -110,14 +110,20 @@ describe('warn module', () => {
     if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
   });
 
-  it('should not report the WebMCP registry context as missing on import', async () => {
+  it('should not report WebMCP registry lookups as missing', async () => {
     let saved = globalThis.__SYMBIOTE_DEV_LOG;
     let codes = [];
     globalThis.__SYMBIOTE_DEV_LOG = (type, code) => codes.push(code);
     globalThis.HTMLElement ||= class {};
 
     await import('../../core/webmcp.js');
-    assert.ok(!codes.includes(4));
+    let { PubSub } = await import('../../core/PubSub.js');
+    let ctx = PubSub.registerCtx({
+      value: 1,
+    });
+    ctx.pub('value', 2);
+    PubSub.deleteCtx(ctx.uid);
+    assert.deepEqual(codes, []);
 
     if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
     else delete globalThis.__SYMBIOTE_DEV_LOG;
@@ -204,6 +210,30 @@ describe('devMessages auto-enable', () => {
   it('should register log handler on import', async () => {
     await import('../../core/devMessages.js');
     assert.equal(typeof globalThis.__SYMBIOTE_DEV_LOG, 'function');
+  });
+
+  it('should not throw on circular or BigInt values in W2 type change', async () => {
+    await import('../../core/devMessages.js');
+    let { PubSub } = await import('../../core/PubSub.js');
+    devState.devMode = true;
+    let ctx = PubSub.registerCtx({
+      value: 'text',
+    });
+    let circular = {};
+    circular.self = circular;
+    let warnings = [];
+    let origWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(' '));
+
+    assert.doesNotThrow(() => ctx.pub('value', circular));
+    assert.doesNotThrow(() => ctx.pub('value', 10n));
+    assert.equal(ctx.read('value'), 10n);
+    assert.equal(warnings.length, 2);
+    assert.ok(warnings.every((line) => line.startsWith('[Symbiote W2]')));
+    assert.ok(warnings[1].includes('New: 10n'));
+
+    console.warn = origWarn;
+    PubSub.deleteCtx(ctx.uid);
   });
 
   it('should format messages via log handler', async () => {

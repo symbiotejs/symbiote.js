@@ -36,13 +36,28 @@ function fmt(code, body, doc, tag) {
   return [parts, ...styles];
 }
 
+/**
+ * Never throws: values may be circular, BigInt or DOM nodes.
+ * @param {any} val
+ * @returns {string}
+ */
+function preview(val) {
+  let str;
+  try {
+    str = typeof val === 'bigint' ? `${val}n` : JSON.stringify(val) ?? String(val);
+  } catch {
+    str = Object.prototype.toString.call(val);
+  }
+  return str.length > 100 ? `${str.slice(0, 100)}...` : str;
+}
+
 /** @type {Map<number, (...args: any[]) => (string | any[])>} */
 let messages = new Map([
   // PubSub
   [1, (uid, action, prop) =>
     fmt('W1', `PubSub (${uid}): cannot ${action}. Property: "${prop}"`, 'pubsub')],
   [2, (uid, prop, prevType, newType, prev, next) =>
-    fmt('W2', `PubSub (${uid}): type change for "${prop}" [${prevType} → ${newType}]. Previous: ${prev} | New: ${next}`, 'pubsub')],
+    fmt('W2', `PubSub (${uid}): type change for "${prop}" [${prevType} → ${newType}]. Previous: ${preview(prev)} | New: ${preview(next)}`, 'pubsub')],
   [3, (uid) =>
     fmt('W3', `PubSub: context "${uid}" is already registered. Returning existing instance.`, 'context')],
   [4, (uid, keys) =>
@@ -54,7 +69,7 @@ let messages = new Map([
   [6, (localName, sharedName) =>
     fmt('W6', `uses *${sharedName} without ctx attribute or --ctx CSS variable. Set ctx="name" or --ctx to share state.`, 'context', localName)],
   [7, (localName, sharedName) =>
-    fmt('W7', `shared prop "${sharedName}" already has value. Keeping existing.`, 'context', localName)],
+    fmt('W7', `default for shared prop "${sharedName}" differs from the first registered default. The first one is used, so the result depends on registration order.`, 'context', localName)],
   [8, (tagName, existingClass, newClass) =>
     fmt('W8', `already registered (class: ${existingClass}). Re-registration with "${newClass}" — skipped.`, 'get-started', tagName)],
   [9, (localName, propName) =>
