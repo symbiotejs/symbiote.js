@@ -7,6 +7,7 @@ export class Symbiote<S> extends HTMLElement {
     static componentDescription: string | (() => string | Promise<string>);
     static set devMode(val: boolean);
     static get devMode(): boolean;
+    static onDevMessage(listener: (message: import("./warn.js").DevMessage) => void): () => void;
     static template: string;
     static parseProp<T extends Symbiote<any>>(prop: string, fnCtx: T): import("./parseProp.js").ParsedProp | null;
     static animateOut: typeof animateOut;

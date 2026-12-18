@@ -80,12 +80,59 @@ function _log(type, code, args, source) {
 }
 
 /**
+ * @typedef {Object} DevMessage
+ * @property {'warn' | 'error'} type
+ * @property {number} code
+ * @property {string} id Printed code, e.g. 'W11' or 'E15'
+ * @property {any[]} args
+ * @property {any} [source] Component or owner that caused the message
+ */
+
+/** @type {Set<(message: DevMessage) => void>} */
+let listeners = new Set();
+
+/**
+ * Receive every reported message, including repeated ones and those muted in the console.
+ * Console output is not affected.
+ * @param {(message: DevMessage) => void} listener
+ * @returns {() => void} Unsubscribe function
+ */
+export function onDevMessage(listener) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * @param {DevMessage} message
+ */
+function notifyListeners(message) {
+  for (let listener of listeners) {
+    try {
+      listener(message);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}
+
+/**
  * @param {'warn' | 'error'} type
  * @param {number} code
  * @param {any[]} args
  * @param {any} [source] Component or owner, passed to the browser console so it can be inspected
  */
 function report(type, code, args, source) {
+  if (listeners.size) {
+    notifyListeners({
+      type,
+      code,
+      id: `${type === 'error' ? 'E' : 'W'}${code}`,
+      args,
+      source,
+    });
+  }
   let handler = globalThis.__SYMBIOTE_DEV_LOG;
   if (!handler && !devState.devMode && !CRITICAL[code]) return;
   if (isRepeated(code, args)) return;

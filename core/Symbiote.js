@@ -1,5 +1,5 @@
 import PubSub from './PubSub.js';
-import { warnMsg, warnFor, devState } from './warn.js';
+import { warnMsg, warnFor, devState, onDevMessage } from './warn.js';
 import { DICT } from './dictionary.js';
 import { animateOut } from './animateOut.js';
 import { setNestedProp } from '../utils/setNestedProp.js';
@@ -65,6 +65,15 @@ export class Symbiote extends HTMLElement {
 
   static get devMode() {
     return devState.devMode;
+  }
+
+  /**
+   * Subscribe to warnings and errors, for test runners and dev overlays.
+   * @param {(message: import('./warn.js').DevMessage) => void} listener
+   * @returns {() => void} Unsubscribe function
+   */
+  static onDevMessage(listener) {
+    return onDevMessage(listener);
   }
 
   get Symbiote() {

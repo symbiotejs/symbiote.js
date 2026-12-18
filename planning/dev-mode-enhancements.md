@@ -2,7 +2,7 @@
 
 Goal: make `Symbiote.devMode` and `core/devMessages.js` behave as documented, fix incorrect diagnostics, and reduce console noise.
 
-Status: stages 1-4 done, stage 4 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
+Status: stages 1-5 done, stage 5 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
 
 ## Findings
 
@@ -50,14 +50,17 @@ Status: stages 1-4 done, stage 4 awaiting review. Stages run one at a time; open
 - Handler contract: `__SYMBIOTE_DEV_LOG(type, code, args, source)`.
 - Manual check: clickable element in Chrome, Firefox and Safari consoles.
 
-### Stage 5. Public dev message hook
+### Stage 5. Public dev message hook (done)
 
-- Document `__SYMBIOTE_DEV_LOG` as a supported hook, or add a typed wrapper (for example `Symbiote.onDevMessage(fn)`), so test runners can fail on warnings and tools can show a dev overlay.
-- Add types in `types/` and a short section in `dev-mode.md`.
+- Decision: typed wrapper. `Symbiote.onDevMessage(listener)` (also `onDevMessage` in `core/warn.js`) returns an unsubscribe function.
+- Listeners receive `{ type, code, id, args, source }` for every reported message, before console muting and print-once filtering; console output is unchanged.
+- A throwing listener is logged with `console.error` and does not interrupt the caller.
+- `__SYMBIOTE_DEV_LOG` stays the internal channel between `warn.js` and `devMessages.js`.
+- Documentation moved to stage 6.
 
 ### Stage 6. Documentation
 
-- Rewrite `docs/dev-mode.md`: the two switches and what each prints, a list of codes with an anchor per code (`#w11`) containing cause and fix, a statement that codes are stable and never reused, the production loading pattern (`if (import.meta.env.DEV) await import(...)` or removing the import).
+- Rewrite `docs/dev-mode.md`: the two switches and what each prints, print-once behavior, `Symbiote.onDevMessage()` (test runner and overlay examples), a list of codes with an anchor per code (`#w11`) containing cause and fix, a statement that codes are stable and never reused, the production loading pattern (`if (import.meta.env.DEV) await import(...)` or removing the import).
 - Point `devMessages.js` links to the per-code anchors.
 - Fix `docs/pubsub.md` and the README line; check devMode mentions in `css-data.md`, `ssr.md`, `templates.md`, `typescript.md` and `skills/symbiote/SKILL.md`.
 - Cross-link with `docs/common-mistakes.md`.
@@ -70,7 +73,6 @@ Status: stages 1-4 done, stage 4 awaiting review. Stages run one at a time; open
 
 ## Open decisions
 
-- Stage 5: document the existing global, or add `Symbiote.onDevMessage(fn)`?
 - Stage 6: keep doc links on `main`, or link to the installed version tag?
 
 ## Follow-ups outside this repo

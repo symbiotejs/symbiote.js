@@ -1,6 +1,6 @@
 import { describe, it, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { warnMsg, warnFor, errMsg, devState } from '../../core/warn.js';
+import { warnMsg, warnFor, errMsg, devState, onDevMessage } from '../../core/warn.js';
 
 beforeEach(() => {
   devState.printed.clear();
@@ -225,6 +225,66 @@ describe('warn module', () => {
     assert.equal(devState.printed.size, 0);
 
     if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+  });
+
+  it('should notify onDevMessage listeners of every message until unsubscribed', async () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    delete globalThis.__SYMBIOTE_DEV_LOG;
+    devState.devMode = false;
+    globalThis.HTMLElement ||= class {};
+    let { default: Symbiote } = await import('../../core/Symbiote.js');
+    let messages = [];
+    let source = {
+      localName: 'my-tag',
+    };
+    let unsubscribe = Symbiote.onDevMessage((message) => messages.push(message));
+
+    warnFor(source, 11, 'my-tag', 'titel');
+    warnFor(source, 11, 'my-tag', 'titel');
+    errMsg(15, undefined);
+    unsubscribe();
+    warnMsg(11, 'my-tag', 'after');
+
+    assert.deepEqual(messages.map((message) => message.id), [
+      'W11',
+      'W11',
+      'E15',
+    ]);
+    assert.deepEqual(messages[0], {
+      type: 'warn',
+      code: 11,
+      id: 'W11',
+      args: [
+        'my-tag',
+        'titel',
+      ],
+      source,
+    });
+
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+  });
+
+  it('should keep reporting when a listener throws', () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    let codes = [];
+    globalThis.__SYMBIOTE_DEV_LOG = (type, code) => codes.push(code);
+    let errors = [];
+    let origError = console.error;
+    console.error = (err) => errors.push(err);
+    let unsubscribe = onDevMessage(() => {
+      throw new Error('listener failed');
+    });
+
+    assert.doesNotThrow(() => warnMsg(11, 'my-tag', 'titel'));
+    assert.deepEqual(codes, [
+      11,
+    ]);
+    assert.equal(errors[0].message, 'listener failed');
+
+    unsubscribe();
+    console.error = origError;
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+    else delete globalThis.__SYMBIOTE_DEV_LOG;
   });
 
   it('should delegate to globalThis.__SYMBIOTE_DEV_LOG when set', () => {
