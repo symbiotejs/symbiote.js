@@ -101,6 +101,36 @@ describe('WebMCP registry', () => {
     PubSub.deleteCtx(ctxName);
   });
 
+  it('reports a failing when() as W17 with the tool name and owner', () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    let calls = [];
+    globalThis.__SYMBIOTE_DEV_LOG = (type, code, args, source) => calls.push({
+      code,
+      args,
+      source,
+    });
+    let ctxName = `webmcp-when-throws-${Date.now()}`;
+    let ctx = PubSub.registerCtx({
+      broken_tool: new ToolDescriptor({
+        description: 'Broken gate.',
+        when: () => {
+          throw new Error('gate failed');
+        },
+        execute: () => 'ok',
+      }),
+    }, ctxName);
+
+    let w17 = calls.filter((call) => call.code === 17);
+    assert.equal(registered.has('broken_tool'), false);
+    assert.equal(w17.length, 1);
+    assert.equal(w17[0].args[0], 'broken_tool');
+    assert.equal(w17[0].source, ctx);
+
+    PubSub.deleteCtx(ctxName);
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+    else delete globalThis.__SYMBIOTE_DEV_LOG;
+  });
+
   it('supports async componentDescription without owner argument', async () => {
     class AsyncDescriptionComponent extends HTMLElement {
       static is = 'async-description';

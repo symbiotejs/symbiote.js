@@ -1,5 +1,5 @@
 import { DICT } from './dictionary.js';
-import { warnMsg, devState } from './warn.js';
+import { warnFor, devState } from './warn.js';
 import { setNestedProp } from '../utils/setNestedProp.js';
 import { ownElements, isOwnNode } from './ownElements.js';
 import { initPropFallback } from './initPropFallback.js';
@@ -65,7 +65,7 @@ function domBindProcessor(fr, fnCtx) {
           // Dev-only: warn about bindings that aren't in init$ (likely typos)
           if (devState.devMode && !valKey.startsWith(DICT.ATTR_BIND_PX) && fnCtx.$[valKey] === null) {
             let known = Object.keys(fnCtx.init$).filter((k) => !k.startsWith('+'));
-            warnMsg(11, fnCtx.localName, valKey, known.join(', '));
+            warnFor(fnCtx, 11, fnCtx.localName, valKey, known.join(', '));
           }
         }
         if (!isAttr && !castType) {
@@ -184,7 +184,7 @@ const txtNodesProcessor = function (fr, fnCtx) {
         initPropFallback(fnCtx, prop);
       }
       if (devState.devMode && (fnCtx.ssrMode || fnCtx.isoMode)) {
-        warnMsg(12, fnCtx.localName, prop);
+        warnFor(fnCtx, 12, fnCtx.localName, prop);
       }
       fnCtx.sub(prop, (val) => {
         tNode.textContent = val;

@@ -1,6 +1,6 @@
-globalThis.__SYMBIOTE_DEV_MODE = true;
+import { isBrowserConsole } from './warn.js';
 
-let isBrowser = !globalThis.process;
+globalThis.__SYMBIOTE_DEV_MODE = true;
 
 // CSS styles for browser console
 let S = {
@@ -21,7 +21,7 @@ let DOCS = 'https://github.com/symbiotejs/symbiote.js/blob/main/docs/';
  * @param {string} [tag] - component tag name
  */
 function fmt(code, body, doc, tag) {
-  if (!isBrowser) {
+  if (!isBrowserConsole()) {
     return `[Symbiote ${code}]${tag ? ` <${tag}>:` : ''} ${body}\n→ ${DOCS}${doc}.md`;
   }
   let isErr = code.startsWith('E');
@@ -99,19 +99,27 @@ let messages = new Map([
   // itemizeProcessor
   [16, (localName, dataType, data) =>
     fmt('W16', `itemize data must be Array or Object, got ${dataType}: ${data}`, 'list-rendering', localName)],
+
+  // WebMCP
+  [17, (toolName, err) =>
+    fmt('W17', `WebMCP tool "${toolName}": when() failed, the tool is not registered. ${err}`, 'webmcp')],
+  [18, (toolName, err) =>
+    fmt('W18', `WebMCP tool "${toolName}": native registerTool() failed. ${err}`, 'webmcp')],
 ]);
 
 /**
  * @param {'warn' | 'error'} type
  * @param {number} code
  * @param {any[]} args
+ * @param {any} [source]
  */
-globalThis.__SYMBIOTE_DEV_LOG = (type, code, args) => {
+globalThis.__SYMBIOTE_DEV_LOG = (type, code, args, source) => {
   let formatter = messages.get(code);
-  if (formatter) {
-    let result = formatter(...args);
-    Array.isArray(result) ? console[type](...result) : console[type](result);
-  } else {
-    console[type](`[Symbiote ${type === 'error' ? 'E' : 'W'}${code}]`);
-  }
+  let result = formatter ? formatter(...args) : `[Symbiote ${type === 'error' ? 'E' : 'W'}${code}]`;
+  /** @type {any[]} */
+  let output = Array.isArray(result) ? result : [
+    result,
+  ];
+  if (source) output.push(source);
+  console[type](...output);
 };

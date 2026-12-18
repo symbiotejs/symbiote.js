@@ -1,5 +1,5 @@
 import { animateOut } from './animateOut.js';
-import { warnMsg } from './warn.js';
+import { warnFor } from './warn.js';
 import { setupItemize, setItemMetadata } from './itemizeSetup.js';
 
 /**
@@ -40,7 +40,7 @@ export function itemizeProcessor(fr, fnCtx) {
             _KEY_: key,
           }));
         } else {
-          warnMsg(16, fnCtx.localName, typeof data, data);
+          warnFor(fnCtx, 16, fnCtx.localName, typeof data, data);
           return;
         }
       }

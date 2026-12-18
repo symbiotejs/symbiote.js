@@ -2,7 +2,7 @@
 
 Goal: make `Symbiote.devMode` and `core/devMessages.js` behave as documented, fix incorrect diagnostics, and reduce console noise.
 
-Status: stages 1-3 done, stage 3 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
+Status: stages 1-4 done, stage 4 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
 
 ## Findings
 
@@ -42,11 +42,13 @@ Status: stages 1-3 done, stage 3 awaiting review. Stages run one at a time; open
 - `devState.printed` is a `Set`; tests reset it with `devState.printed.clear()`.
 - Known limit: W2 identifies local contexts as `local`, so the same property name in different components reports once.
 
-### Stage 4. Console ergonomics
+### Stage 4. Console ergonomics (done)
 
-- Pass the component instance as an extra console argument in the browser, so the element is clickable and inspectable. Touches the `warnMsg` call sites that have `this` or `fnCtx`.
-- Replace the `globalThis.process` check with a `typeof document` check.
-- Move the two WebMCP `console.warn` calls to new codes (W17, W18) with messages in `devMessages.js`.
+- `warnFor(source, code, ...args)` in `core/warn.js` passes the component (or WebMCP owner) to the handler as a separate `source` argument, so print-once identity is unchanged. Both the fallback logger and `devMessages.js` append it to the console call. All component call sites use it; W8 stays on `warnMsg` (class registration, no instance).
+- `isBrowserConsole()` replaces the `globalThis.process` check: `document` defined and no `__SYMBIOTE_SSR` (SSR defines `document` and `window`). Evaluated per call; the source is dropped outside a browser.
+- WebMCP: W17 (`when()` failed, with tool name and owner) and W18 (native `registerTool()` failed) replace raw `console.warn`.
+- Handler contract: `__SYMBIOTE_DEV_LOG(type, code, args, source)`.
+- Manual check: clickable element in Chrome, Firefox and Safari consoles.
 
 ### Stage 5. Public dev message hook
 

@@ -1,5 +1,5 @@
 import PubSub from './PubSub.js';
-import { warnMsg, devState } from './warn.js';
+import { warnMsg, warnFor, devState } from './warn.js';
 import { DICT } from './dictionary.js';
 import { animateOut } from './animateOut.js';
 import { setNestedProp } from '../utils/setNestedProp.js';
@@ -108,7 +108,7 @@ export class Symbiote extends HTMLElement {
           // @ts-expect-error
           template = customTpl.content.cloneNode(true);
         } else {
-          warnMsg(5, this.localName, customTplSelector);
+          warnFor(this, 5, this.localName, customTplSelector);
         }
       }
     }
@@ -451,11 +451,11 @@ export class Symbiote extends HTMLElement {
         let sharedVal = this.init$[prop];
         if (!this.ctxName) {
           if (Symbiote.devMode) {
-            warnMsg(6, this.localName, sharedName);
+            warnFor(this, 6, this.localName, sharedName);
           }
         } else {
           if (Symbiote.devMode) {
-            checkSharedDefault(this.sharedCtx, this.localName, sharedName, sharedVal);
+            checkSharedDefault(this, sharedName, sharedVal);
           }
           this.sharedCtx.add(sharedName, sharedVal);
         }
@@ -719,7 +719,7 @@ export class Symbiote extends HTMLElement {
       try {
         this.#cssDataCache[propName] = parseCssPropertyValue(val);
       } catch (e) {
-        !silentCheck && warnMsg(9, this.localName, propName);
+        !silentCheck && warnFor(this, 9, this.localName, propName);
         this.#cssDataCache[propName] = null;
       }
     }
@@ -750,7 +750,7 @@ export class Symbiote extends HTMLElement {
    */
   bindCssData(propName, initValue = '') {
     if (devState.devMode && (this.ssrMode || this.isoMode)) {
-      warnMsg(10, this.localName, propName);
+      warnFor(this, 10, this.localName, propName);
     }
     if (!this.#boundCssProps) {
       this.#boundCssProps = new Set();

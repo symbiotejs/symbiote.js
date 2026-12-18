@@ -1,4 +1,4 @@
-import { warnMsg } from './warn.js';
+import { warnFor } from './warn.js';
 
 /** @type {WeakMap<import('./PubSub.js').PubSub, Map<string, any>>} */
 let firstDefaults = new WeakMap();
@@ -42,13 +42,13 @@ function isSameDefault(a, b) {
  * Dev-only W7 check. Compares a shared prop default with the first default registered
  * for the same key in the same context, not with the current value: joining a context
  * whose state has already changed is expected and stays silent.
- * @param {import('./PubSub.js').PubSub} ctx
- * @param {string} localName
+ * @param {import('./Symbiote.js').Symbiote} component
  * @param {string} name
  * @param {any} value
  */
-export function checkSharedDefault(ctx, localName, name, value) {
+export function checkSharedDefault(component, name, value) {
   if (typeof value === 'function') return;
+  let ctx = component.sharedCtx;
   let defaults = firstDefaults.get(ctx);
   if (!defaults) {
     defaults = new Map();
@@ -59,6 +59,6 @@ export function checkSharedDefault(ctx, localName, name, value) {
     return;
   }
   if (!isSameDefault(defaults.get(name), value)) {
-    warnMsg(7, localName, name);
+    warnFor(component, 7, component.localName, name);
   }
 }

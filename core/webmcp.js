@@ -1,6 +1,6 @@
 import PubSub from './PubSub.js';
 import Symbiote from './Symbiote.js';
-import { devState } from './warn.js';
+import { warnMsg, warnFor } from './warn.js';
 import { DICT } from './dictionary.js';
 import { parseProp } from './parseProp.js';
 import { extensions } from './extensions.js';
@@ -336,7 +336,7 @@ function readInputSchema(descriptor, owner) {
   }
 }
 
-function shouldRegister(descriptor, owner) {
+function shouldRegister(descriptor, owner, toolName) {
   if (!descriptor.when) {
     return true;
   }
@@ -344,7 +344,7 @@ function shouldRegister(descriptor, owner) {
     return !!descriptor.when.call(owner, owner);
   } catch (e) {
     setDiagnostic('lastError', e);
-    devState.devMode && console.warn('[Symbiote WebMCP] when() failed:', e);
+    warnFor(owner, 17, toolName, e);
     return false;
   }
 }
@@ -413,7 +413,7 @@ function registerNativeTool(publicName, toolEntry, descriptor) {
     };
   } catch (e) {
     setDiagnostic('lastError', e);
-    devState.devMode && console.warn('[Symbiote WebMCP] registerTool failed:', e);
+    warnMsg(18, publicName, e);
     return {
       controller: null,
       nativeActive: false,
@@ -440,7 +440,7 @@ function makeEntryWithComponentDescription(publicName, key, descriptor, owner, e
     controller: null,
   };
   toolExecutors.set(entry, (input) => {
-    if ((isElementOwner(owner) && !owner.isConnected) || !shouldRegister(descriptor, owner)) {
+    if ((isElementOwner(owner) && !owner.isConnected) || !shouldRegister(descriptor, owner, publicName)) {
       return unavailableTool(publicName);
     }
     return executor(input);
@@ -879,7 +879,7 @@ function applyDesiredTools(owner, id, ownerEntry, desired, componentDescription)
   let nextKeys = new Set();
   for (let item of desired) {
     nextKeys.add(item.key);
-    if (!shouldRegister(item.descriptor, owner)) {
+    if (!shouldRegister(item.descriptor, owner, item.baseName)) {
       let oldName = ownerEntry.toolsByKey[item.key];
       if (oldName) {
         unregisterToolName(oldName);

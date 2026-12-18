@@ -2,7 +2,7 @@ import { DICT } from './dictionary.js';
 import { ownElements } from './ownElements.js';
 import { initPropFallback } from './initPropFallback.js';
 import { resolveTemplate } from './resolveTemplate.js';
-import { warnMsg } from './warn.js';
+import { warnFor } from './warn.js';
 
 /**
  * @param {any} itemEl
@@ -50,7 +50,7 @@ export function setupItemize(fr, fnCtx, handler) {
     let selector = el.getAttribute(DICT.USE_TPL_ATTR);
     let selected = selector ? resolveTemplate(el, selector) : null;
     if (selector && !selected) {
-      warnMsg(5, fnCtx.localName, selector);
+      warnFor(fnCtx, 5, fnCtx.localName, selector);
     }
     let itemClass;
     if (itemTag) {

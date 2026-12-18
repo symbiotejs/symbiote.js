@@ -49,16 +49,30 @@ function isRepeated(code, args) {
 }
 
 /**
+ * SSR defines `document` and `window` too, so the SSR flag is checked as well.
+ * Evaluated per call: SSR sets these globals after modules are loaded.
+ */
+export function isBrowserConsole() {
+  return typeof document !== 'undefined' && !globalThis.__SYMBIOTE_SSR;
+}
+
+/**
  * Fallback logger used when devMessages.js is not loaded.
  * @param {'warn' | 'error'} type
  * @param {number} code
  * @param {any[]} args
+ * @param {any} [source]
  */
-function _log(type, code, args) {
+function _log(type, code, args, source) {
   let msg = CRITICAL[code];
   let prefix = type === 'error' ? 'E' : 'W';
-  let line = `[Symbiote ${prefix}${code}]${msg ? ` ${msg}` : ''}`;
-  devState.devMode ? console[type](line, ...args) : console[type](line);
+  /** @type {any[]} */
+  let output = [
+    `[Symbiote ${prefix}${code}]${msg ? ` ${msg}` : ''}`,
+  ];
+  if (devState.devMode) output.push(...args);
+  if (source) output.push(source);
+  console[type](...output);
   if (!devState.hintShown) {
     devState.hintShown = true;
     console[type]('Import \'@symbiotejs/symbiote/core/devMessages.js\' for detailed messages.');
@@ -69,12 +83,13 @@ function _log(type, code, args) {
  * @param {'warn' | 'error'} type
  * @param {number} code
  * @param {any[]} args
+ * @param {any} [source] Component or owner, passed to the browser console so it can be inspected
  */
-function report(type, code, args) {
+function report(type, code, args, source) {
   let handler = globalThis.__SYMBIOTE_DEV_LOG;
   if (!handler && !devState.devMode && !CRITICAL[code]) return;
   if (isRepeated(code, args)) return;
-  (handler || _log)(type, code, args);
+  (handler || _log)(type, code, args, isBrowserConsole() ? source : undefined);
 }
 
 /**
@@ -83,6 +98,16 @@ function report(type, code, args) {
  */
 export function warnMsg(code, ...args) {
   report('warn', code, args);
+}
+
+/**
+ * Like warnMsg, with the component (or other owner) that caused the warning.
+ * @param {any} source
+ * @param {number} code
+ * @param  {...any} args
+ */
+export function warnFor(source, code, ...args) {
+  report('warn', code, args, source);
 }
 
 /**

@@ -8,9 +8,10 @@ test.describe('Dev mode diagnostics', () => {
     await page.evaluate(async () => {
       let { default: Symbiote } = await import('/core/Symbiote.js');
       window.__devCodes = [];
-      globalThis.__SYMBIOTE_DEV_LOG = (type, code, args) => window.__devCodes.push({
+      globalThis.__SYMBIOTE_DEV_LOG = (type, code, args, source) => window.__devCodes.push({
         code,
         args,
+        source,
       });
       Symbiote.devMode = true;
     });
@@ -54,13 +55,14 @@ test.describe('Dev mode diagnostics', () => {
       await tick();
       let afterChangedState = codesOf7().length;
 
-      add('w7-list');
+      let conflicting = add('w7-list');
       await tick();
 
       return {
         afterSameDefaults,
         afterChangedState,
         conflicts: codesOf7().map((entry) => entry.args),
+        sourceIsElement: codesOf7()[0]?.source === conflicting,
       };
     });
 
@@ -72,6 +74,7 @@ test.describe('Dev mode diagnostics', () => {
         'mode',
       ],
     ]);
+    expect(result.sourceIsElement).toBe(true);
   });
 
   test('W11 resolves shared bindings in their own context and skips attribute bindings', async ({ page }) => {
@@ -99,6 +102,7 @@ test.describe('Dev mode diagnostics', () => {
       return {
         hasW1: window.__devCodes.some((entry) => entry.code === 1),
         w11Keys: window.__devCodes.filter((entry) => entry.code === 11).map((entry) => entry.args[1]),
+        sourcesAreElement: window.__devCodes.filter((entry) => entry.code === 11).every((entry) => entry.source === el),
       };
     });
 
@@ -107,5 +111,6 @@ test.describe('Dev mode diagnostics', () => {
       '*missingShared',
       'typoKey',
     ]);
+    expect(result.sourcesAreElement).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { warnMsg, errMsg, devState } from '../../core/warn.js';
+import { warnMsg, warnFor, errMsg, devState } from '../../core/warn.js';
 
 beforeEach(() => {
   devState.printed.clear();
@@ -184,6 +184,32 @@ describe('warn module', () => {
         'missing',
         'x',
       ],
+    ]);
+
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+    else delete globalThis.__SYMBIOTE_DEV_LOG;
+  });
+
+  it('should pass the source only to a browser console, not in Node or SSR', () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    let sources = [];
+    globalThis.__SYMBIOTE_DEV_LOG = (type, code, args, source) => sources.push(source);
+    let component = {
+      localName: 'my-tag',
+    };
+
+    warnFor(component, 11, 'my-tag', 'node');
+    globalThis.document = {};
+    globalThis.__SYMBIOTE_SSR = true;
+    warnFor(component, 11, 'my-tag', 'ssr');
+    delete globalThis.__SYMBIOTE_SSR;
+    warnFor(component, 11, 'my-tag', 'browser');
+    delete globalThis.document;
+
+    assert.deepEqual(sources, [
+      undefined,
+      undefined,
+      component,
     ]);
 
     if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;

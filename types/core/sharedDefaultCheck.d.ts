@@ -1,2 +1,2 @@
-export function checkSharedDefault(ctx: import("./PubSub.js").PubSub<any>, localName: string, name: string, value: any): void;
+export function checkSharedDefault(component: import("./Symbiote.js").Symbiote<any>, name: string, value: any): void;
 //# sourceMappingURL=sharedDefaultCheck.d.ts.map
