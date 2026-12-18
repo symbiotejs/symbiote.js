@@ -814,7 +814,7 @@ export class ToolDescriptor {
 }
 
 export const webMCPRegistry = (() => {
-  let existing = PubSub.getCtx(REGISTRY_UID);
+  let existing = PubSub.getCtx(REGISTRY_UID, false);
   let root = existing || PubSub.registerCtx({}, REGISTRY_UID);
   ensureNestedCtx(root, 'tools');
   ensureNestedCtx(root, 'owners');
