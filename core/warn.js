@@ -9,19 +9,32 @@ export let devState = {
   hintShown: false,
 };
 
-/** @type {Record<number, string>} */
+/**
+ * Codes that point at a broken app: printed even when devMode is off.
+ * @type {Record<number, string>}
+ */
 let CRITICAL = {
+  4: 'Context not found',
+  5: 'Custom template not found',
   8: 'Tag already registered with different class',
   9: 'CSS data parse error',
+  13: 'Router could not resolve or load a route',
+  15: 'Empty value or `this` used in template interpolation',
   16: 'Itemize data must be Array or Object',
 };
 
-/** @param {string} type @param {number} code */
-function _log(type, code) {
+/**
+ * Fallback logger used when devMessages.js is not loaded.
+ * @param {'warn' | 'error'} type
+ * @param {number} code
+ * @param {any[]} args
+ */
+function _log(type, code, args) {
   let msg = CRITICAL[code];
-  if (!msg) return;
+  if (!msg && !devState.devMode) return;
   let prefix = type === 'error' ? 'E' : 'W';
-  console[type](`[Symbiote ${prefix}${code}] ${msg}`);
+  let line = `[Symbiote ${prefix}${code}]${msg ? ` ${msg}` : ''}`;
+  devState.devMode ? console[type](line, ...args) : console[type](line);
   if (!devState.hintShown) {
     devState.hintShown = true;
     console[type]('Import \'@symbiotejs/symbiote/core/devMessages.js\' for detailed messages.');

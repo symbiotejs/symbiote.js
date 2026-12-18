@@ -7,6 +7,7 @@ describe('warn module', () => {
   it('should show readable message for critical codes only', () => {
     let saved = globalThis.__SYMBIOTE_DEV_LOG;
     delete globalThis.__SYMBIOTE_DEV_LOG;
+    devState.devMode = false;
     devState.hintShown = false;
     let warnings = [];
     let origWarn = console.warn;
@@ -34,15 +35,92 @@ describe('warn module', () => {
   it('should mute non-critical error codes without dev log handler', () => {
     let saved = globalThis.__SYMBIOTE_DEV_LOG;
     delete globalThis.__SYMBIOTE_DEV_LOG;
+    devState.devMode = false;
     let errors = [];
     let origError = console.error;
     console.error = (msg) => errors.push(msg);
 
-    errMsg(15);
+    errMsg(42);
     assert.equal(errors.length, 0);
 
     console.error = origError;
     if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+  });
+
+  it('should print app-breaking codes without devMode', () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    delete globalThis.__SYMBIOTE_DEV_LOG;
+    devState.devMode = false;
+    devState.hintShown = true;
+    let lines = [];
+    let origWarn = console.warn;
+    let origError = console.error;
+    console.warn = (...args) => lines.push(args);
+    console.error = (...args) => lines.push(args);
+
+    warnMsg(4, 'missing-ctx', 'a, b');
+    warnMsg(5, 'my-tag', '#tpl');
+    warnMsg(13, 'Wrong route: x');
+    errMsg(15, undefined);
+
+    assert.deepEqual(lines.map((args) => args.length), [
+      1,
+      1,
+      1,
+      1,
+    ]);
+    assert.ok(lines[0][0].startsWith('[Symbiote W4] '));
+    assert.ok(lines[1][0].startsWith('[Symbiote W5] '));
+    assert.ok(lines[2][0].startsWith('[Symbiote W13] '));
+    assert.ok(lines[3][0].startsWith('[Symbiote E15] '));
+
+    console.warn = origWarn;
+    console.error = origError;
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+  });
+
+  it('should print every code with raw arguments in devMode without dev log handler', () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    delete globalThis.__SYMBIOTE_DEV_LOG;
+    devState.devMode = true;
+    devState.hintShown = false;
+    let warnings = [];
+    let origWarn = console.warn;
+    console.warn = (...args) => warnings.push(args);
+
+    warnMsg(11, 'my-tag', 'titel', 'title');
+    warnMsg(8, 'my-tag', 'OldClass', 'NewClass');
+
+    assert.deepEqual(warnings[0], [
+      '[Symbiote W11]',
+      'my-tag',
+      'titel',
+      'title',
+    ]);
+    assert.ok(warnings[1][0].includes('devMessages.js'));
+    assert.deepEqual(warnings[2], [
+      '[Symbiote W8] Tag already registered with different class',
+      'my-tag',
+      'OldClass',
+      'NewClass',
+    ]);
+
+    console.warn = origWarn;
+    devState.devMode = false;
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+  });
+
+  it('should not report the WebMCP registry context as missing on import', async () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    let codes = [];
+    globalThis.__SYMBIOTE_DEV_LOG = (type, code) => codes.push(code);
+    globalThis.HTMLElement ||= class {};
+
+    await import('../../core/webmcp.js');
+    assert.ok(!codes.includes(4));
+
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+    else delete globalThis.__SYMBIOTE_DEV_LOG;
   });
 
   it('should delegate to globalThis.__SYMBIOTE_DEV_LOG when set', () => {
