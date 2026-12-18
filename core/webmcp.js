@@ -1013,7 +1013,9 @@ export function installWebMCP(SymbioteClass = Symbiote) {
         || ctx === webMCPRegistry.store.owners || ctx === webMCPRegistry.store.diagnostics) {
         return;
       }
-      let existingOwner = webMCPRegistry.store.owners.read(ownerId(ctx));
+      let owners = webMCPRegistry.store.owners;
+      let id = ownerId(ctx);
+      let existingOwner = owners.has(id) ? owners.read(id) : null;
       if (isToolDescriptor(ctx.store[prop]) || existingOwner?.toolsByKey?.[prop]) {
         syncWebMCPTools(ctx);
       }
