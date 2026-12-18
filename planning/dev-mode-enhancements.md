@@ -1,0 +1,75 @@
+# Dev mode enhancements
+
+Goal: make `Symbiote.devMode` and `core/devMessages.js` behave as documented, fix incorrect diagnostics, and reduce console noise.
+
+Status: stage 1 done, awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
+
+## Findings
+
+- `Symbiote.devMode = true` without `devMessages.js` prints nothing: the fallback logger in `core/warn.js` drops every code outside `CRITICAL` (8, 9, 16), including all devMode-gated codes (W2, W6, W7, W10, W11, W12).
+- Codes that indicate broken apps are muted in production: E15 (`this` in template), W5 (custom template not found), W4 (context not found), W13 (router: no route matched, route load failed).
+- W2 calls `JSON.stringify` on published values inside `PubSub.pub()`. Circular objects or BigInt throw and abort the publish in dev mode only.
+- W7 compares shared defaults with `!==`. Per-instance `init$` object/array literals always differ, so every additional instance warns.
+- W11 reads `fnCtx.localCtx` after `initPropFallback()` added the key to its real context. `*shared` and `ctx/prop` keys produce a misleading W1 plus W11. `@attr` bindings with an absent attribute produce a false W11.
+- W11 and W12 repeat for every instance (an SSR list of 1000 rows prints W12 1000 times).
+- `devMessages.js` detects the browser by `!globalThis.process`, which fails when a bundler defines `process`.
+- WebMCP failures use raw `console.warn` instead of codes.
+- Docs: `PubSub.devMode` does not exist (`dev-mode.md`, `pubsub.md`); the "Guard: always" column and the "short numeric codes" statement are wrong; a side-effect import is not removed by tree-shaking.
+
+## Stages
+
+### Stage 1. Fallback output model (done)
+
+- `core/warn.js`: when `devState.devMode` is on and no `__SYMBIOTE_DEV_LOG` handler is set, print every code with its raw arguments (`[Symbiote W11] my-tag titel ...`), and show the one-time `devMessages.js` hint.
+- Add E15, W4, W5, W13 to `CRITICAL`, so production prints a short line for them.
+- Update `test/node/warn.test.js` to the new contract.
+- Fix the false W4 on WebMCP import: the registry lookup in `core/webmcp.js` now passes `notify = false`.
+- E15 fires on any `null`/`undefined` interpolation, so its production text names both causes.
+
+### Stage 2. Diagnostic correctness
+
+- W2: replace `JSON.stringify` with a safe preview helper that never throws (circular, BigInt, DOM nodes, long values truncated).
+- W7: warn only when the existing value and the new default differ for primitives, or when the new object/array default is non-empty and not structurally equal (cheap shallow check). Exact rule to be confirmed during implementation.
+- W11: resolve the value through the parsed context (`Symbiote.parseProp`) instead of `localCtx`; skip `@attr` bindings.
+- Regression tests in `test/node` or `test/browser` for each of the three bugs.
+
+### Stage 3. Noise control
+
+- Deduplicate repeated messages per page lifetime by code plus identifying arguments (tag name and key). Applies to both the fallback logger and `devMessages.js`.
+- Expose a way to reset the dedup set for tests.
+
+### Stage 4. Console ergonomics
+
+- Pass the component instance as an extra console argument in the browser, so the element is clickable and inspectable. Touches the `warnMsg` call sites that have `this` or `fnCtx`.
+- Replace the `globalThis.process` check with a `typeof document` check.
+- Move the two WebMCP `console.warn` calls to new codes (W17, W18) with messages in `devMessages.js`.
+
+### Stage 5. Public dev message hook
+
+- Document `__SYMBIOTE_DEV_LOG` as a supported hook, or add a typed wrapper (for example `Symbiote.onDevMessage(fn)`), so test runners can fail on warnings and tools can show a dev overlay.
+- Add types in `types/` and a short section in `dev-mode.md`.
+
+### Stage 6. Documentation
+
+- Rewrite `docs/dev-mode.md`: the two switches and what each prints, a list of codes with an anchor per code (`#w11`) containing cause and fix, a statement that codes are stable and never reused, the production loading pattern (`if (import.meta.env.DEV) await import(...)` or removing the import).
+- Point `devMessages.js` links to the per-code anchors.
+- Fix `docs/pubsub.md` and the README line; check devMode mentions in `css-data.md`, `ssr.md`, `templates.md`, `typescript.md` and `skills/symbiote/SKILL.md`.
+- Cross-link with `docs/common-mistakes.md`.
+
+## Validation
+
+- `npm run types` and `npm run test:unit` for every stage.
+- Browser tests covering touched processors (`component`, `itemize`, `ssr`, `iso`, `webmcp`) for stages 2 and 4.
+- Manual check of browser console formatting for stage 4.
+
+## Open decisions
+
+- Stage 2, W7: drop the warning for object/array defaults entirely, or keep a shallow structural comparison?
+- Stage 3: dedupe always, or only when `devMode` is on (production `CRITICAL` lines would still repeat)?
+- Stage 5: document the existing global, or add `Symbiote.onDevMessage(fn)`?
+- Stage 6: keep doc links on `main`, or link to the installed version tag?
+
+## Follow-ups outside this repo
+
+- JSDA-Kit: inject `devMessages.js` automatically in dev server mode only.
+- rnd-pro.com: update the dev mode page after stage 6.
