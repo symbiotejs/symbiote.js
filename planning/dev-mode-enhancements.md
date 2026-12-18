@@ -2,7 +2,7 @@
 
 Goal: make `Symbiote.devMode` and `core/devMessages.js` behave as documented, fix incorrect diagnostics, and reduce console noise.
 
-Status: stages 1-2 done, stage 2 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
+Status: stages 1-3 done, stage 3 awaiting review. Stages run one at a time; open decisions are asked at the start of the stage they belong to.
 
 ## Findings
 
@@ -34,10 +34,13 @@ Status: stages 1-2 done, stage 2 awaiting review. Stages run one at a time; open
 - Fix W1 on every publish to a named context: the WebMCP `contextChanged` hook now checks `owners.has()` before reading.
 - Regression tests: `test/node/warn.test.js` (W2, WebMCP lookups), `test/browser/dev-mode.browser.js` (W7, W11).
 
-### Stage 3. Noise control
+### Stage 3. Noise control (done)
 
-- Deduplicate repeated messages per page lifetime by code plus identifying arguments (tag name and key). Applies to both the fallback logger and `devMessages.js`.
-- Expose a way to reset the dedup set for tests.
+- Decision: print each message once per page lifetime, in production and in devMode.
+- `core/warn.js` filters repeats before dispatching to either handler (fallback logger or `devMessages.js`). Identity: code plus the first two arguments (component tag or context, and key); W1 uses three (context, action, property), W4 one (context).
+- Muted codes are not remembered, so production does not grow the set for messages it never prints.
+- `devState.printed` is a `Set`; tests reset it with `devState.printed.clear()`.
+- Known limit: W2 identifies local contexts as `local`, so the same property name in different components reports once.
 
 ### Stage 4. Console ergonomics
 
@@ -65,7 +68,6 @@ Status: stages 1-2 done, stage 2 awaiting review. Stages run one at a time; open
 
 ## Open decisions
 
-- Stage 3: dedupe always, or only when `devMode` is on (production `CRITICAL` lines would still repeat)?
 - Stage 5: document the existing global, or add `Symbiote.onDevMessage(fn)`?
 - Stage 6: keep doc links on `main`, or link to the installed version tag?
 

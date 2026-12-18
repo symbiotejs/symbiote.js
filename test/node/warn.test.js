@@ -1,6 +1,10 @@
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { warnMsg, errMsg, devState } from '../../core/warn.js';
+
+beforeEach(() => {
+  devState.printed.clear();
+});
 
 describe('warn module', () => {
 
@@ -129,6 +133,74 @@ describe('warn module', () => {
     else delete globalThis.__SYMBIOTE_DEV_LOG;
   });
 
+  it('should print each message once per identity', () => {
+    let calls = [];
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    globalThis.__SYMBIOTE_DEV_LOG = (type, code, args) => calls.push([
+      code,
+      ...args,
+    ]);
+
+    warnMsg(11, 'my-tag', 'titel', 'title');
+    warnMsg(11, 'my-tag', 'titel', 'title, extra');
+    warnMsg(11, 'my-tag', 'other');
+    warnMsg(11, 'other-tag', 'titel');
+    warnMsg(1, 'local', 'read', 'a');
+    warnMsg(1, 'local', 'read', 'b');
+    warnMsg(4, 'missing', 'x');
+    warnMsg(4, 'missing', 'x, y');
+
+    assert.deepEqual(calls.map((call) => call.slice(0, 4)), [
+      [
+        11,
+        'my-tag',
+        'titel',
+        'title',
+      ],
+      [
+        11,
+        'my-tag',
+        'other',
+      ],
+      [
+        11,
+        'other-tag',
+        'titel',
+      ],
+      [
+        1,
+        'local',
+        'read',
+        'a',
+      ],
+      [
+        1,
+        'local',
+        'read',
+        'b',
+      ],
+      [
+        4,
+        'missing',
+        'x',
+      ],
+    ]);
+
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+    else delete globalThis.__SYMBIOTE_DEV_LOG;
+  });
+
+  it('should not remember muted messages', () => {
+    let saved = globalThis.__SYMBIOTE_DEV_LOG;
+    delete globalThis.__SYMBIOTE_DEV_LOG;
+    devState.devMode = false;
+
+    warnMsg(11, 'my-tag', 'titel');
+    assert.equal(devState.printed.size, 0);
+
+    if (saved) globalThis.__SYMBIOTE_DEV_LOG = saved;
+  });
+
   it('should delegate to globalThis.__SYMBIOTE_DEV_LOG when set', () => {
     let calls = [];
     let saved = globalThis.__SYMBIOTE_DEV_LOG;
@@ -217,7 +289,8 @@ describe('devMessages auto-enable', () => {
     let { PubSub } = await import('../../core/PubSub.js');
     devState.devMode = true;
     let ctx = PubSub.registerCtx({
-      value: 'text',
+      first: 'text',
+      second: 'text',
     });
     let circular = {};
     circular.self = circular;
@@ -225,9 +298,9 @@ describe('devMessages auto-enable', () => {
     let origWarn = console.warn;
     console.warn = (...args) => warnings.push(args.join(' '));
 
-    assert.doesNotThrow(() => ctx.pub('value', circular));
-    assert.doesNotThrow(() => ctx.pub('value', 10n));
-    assert.equal(ctx.read('value'), 10n);
+    assert.doesNotThrow(() => ctx.pub('first', circular));
+    assert.doesNotThrow(() => ctx.pub('second', 10n));
+    assert.equal(ctx.read('second'), 10n);
     assert.equal(warnings.length, 2);
     assert.ok(warnings.every((line) => line.startsWith('[Symbiote W2]')));
     assert.ok(warnings[1].includes('New: 10n'));
