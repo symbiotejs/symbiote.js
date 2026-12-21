@@ -324,6 +324,7 @@ MyWidget.template = html`
 
 - [Documentation](https://github.com/symbiotejs/symbiote.js/blob/main/docs/README.md)
 - [Live examples](https://rnd-pro.com/symbiote/3x/examples/): interactive code playground
+- [Symbiote.js Labs](https://github.com/rnd-pro/sym-labs): small browser applications with no build step, built with Symbiote.js and its HTML-app foundation
 - [JSDA-Kit](https://github.com/rnd-pro/jsda-kit): companion tooling for the server, SSG, bundling, import maps, and native Symbiote.js SSR integration
 - [Agent skill](./skills/symbiote/SKILL.md): focused implementation guidance for coding agents
 
