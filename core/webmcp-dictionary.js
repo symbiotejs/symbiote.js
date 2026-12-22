@@ -9,6 +9,7 @@ export const WEBMCP_DICT = {
     oninput: { event: 'input', description: 'Insert data into control' },
   },
   EVENTS_KEY: '__symbioteMcpEventHandlers',
+  FORWARDED_EVENTS_KEY: '__symbioteMcpForwardedEvents',
   TOOL_DESCRIPTOR_MARKER: '__symbioteToolDescriptor',
   OWNER_ID_KEY: '__symbioteMcpOwnerId',
   SYNC_OWNER_KEY: '__SYMBIOTE_WEBMCP_SYNC_OWNER',

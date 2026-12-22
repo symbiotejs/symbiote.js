@@ -3,6 +3,7 @@ import { ownElements } from './ownElements.js';
 import { initPropFallback } from './initPropFallback.js';
 import { resolveTemplate } from './resolveTemplate.js';
 import { warnFor } from './warn.js';
+import { extensions } from './extensions.js';
 
 /**
  * @param {any} itemEl
@@ -12,11 +13,17 @@ import { warnFor } from './warn.js';
  */
 export function setItemMetadata(itemEl, item, idx, key = item && Object.hasOwn(item, '_KEY_') ? item._KEY_ : undefined) {
   if (!itemEl) { return; }
+  let previous = itemEl[DICT.ITEM_KEY_KEY] ?? itemEl[DICT.ITEM_INDEX_KEY];
   itemEl[DICT.ITEM_INDEX_KEY] = idx;
   if (key !== undefined) {
     itemEl[DICT.ITEM_KEY_KEY] = key;
   } else {
     delete itemEl[DICT.ITEM_KEY_KEY];
+  }
+  if (itemEl.isConnected && previous !== (key ?? idx)) {
+    for (let extension of extensions.values()) {
+      extension.itemChanged?.(itemEl);
+    }
   }
 }
 

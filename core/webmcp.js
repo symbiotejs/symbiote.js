@@ -5,7 +5,9 @@ import { DICT } from './dictionary.js';
 import { parseProp } from './parseProp.js';
 import { extensions } from './extensions.js';
 import { WEBMCP_DICT as MCP } from './webmcp-dictionary.js';
-import { isToolDescriptor, webMCPBindings } from './webmcp-bindings.js';
+import {
+  attachParentBindings, detachParentBindings, eventBindings, isToolDescriptor, parentBindingTargets, webMCPBindings,
+} from './webmcp-bindings.js';
 import { controlBlocker, controlLabel, formBlocker, textAttribute } from './webmcp-controls.js';
 import { errorResponse, handlerResponse, toolEvent, unavailableTool } from './webmcp-invocation.js';
 
@@ -57,10 +59,16 @@ let toolExecutors = new WeakMap();
 let ownerDeps = new WeakMap();
 /** @type {WeakSet<typeof Symbiote>} */
 let installedClasses = new WeakSet();
-/** @type {WeakSet<object>} */
-let pendingOwnerSync = new WeakSet();
+/** @type {Set<object>} */
+let pendingOwners = new Set();
 /** @type {WeakMap<object, number>} */
 let ownerVersions = new WeakMap();
+/** @type {WeakMap<object, string | Promise<string>>} */
+let descriptionCache = new WeakMap();
+/** @type {WeakMap<object, Map<string, ToolDescriptor>>} */
+let imperativeTools = new WeakMap();
+/** @type {WeakMap<PubSub, object>} */
+let localCtxOwners = new WeakMap();
 let _modelContext;
 
 function isElementOwner(owner) {
@@ -192,6 +200,27 @@ function readComponentDescription(owner) {
   }
 }
 
+/**
+ * Reused by automatic syncs, so list and dependency updates do not repeat the work or requests behind it.
+ * @param {any} owner
+ * @param {boolean} [refresh]
+ * @returns {string | Promise<string>}
+ */
+function componentDescriptionOf(owner, refresh = false) {
+  if (refresh || !descriptionCache.has(owner)) {
+    let description = readComponentDescription(owner);
+    descriptionCache.set(owner, description);
+    if (typeof description !== 'string') {
+      description.then((text) => {
+        if (descriptionCache.get(owner) === description) {
+          descriptionCache.set(owner, text);
+        }
+      });
+    }
+  }
+  return descriptionCache.get(owner);
+}
+
 function withComponentDescription(desc, componentDescription) {
   if (!componentDescription) {
     return desc;
@@ -291,10 +320,6 @@ function shouldRegister(descriptor, owner, toolName) {
   }
 }
 
-function hasToolName(name) {
-  return webMCPRegistry.store.tools.has(name);
-}
-
 function resolveName(baseName, ownerIdVal, key) {
   let tools = webMCPRegistry.store.tools;
   let publicName = baseName;
@@ -317,10 +342,6 @@ function unregisterToolName(publicName) {
   let entry = tools.read(publicName);
   deactivateEntry(entry);
   tools.delete(publicName);
-}
-
-function updateOwnerEntry(ownerIdVal, entry) {
-  webMCPRegistry.store.owners.add(ownerIdVal, entry, true);
 }
 
 function registerNativeTool(publicName, toolEntry, descriptor) {
@@ -363,44 +384,88 @@ function registerNativeTool(publicName, toolEntry, descriptor) {
   }
 }
 
-function makeEntryWithComponentDescription(publicName, key, descriptor, owner, executor, componentDescription) {
-  let id = ownerId(owner);
-  let desc = withComponentDescription(readDescription(descriptor, owner), componentDescription);
-  let schema = readInputSchema(descriptor, owner);
-  let entry = {
+/** @returns {string | null} Null when the metadata cannot be compared. */
+function metadataSignature(description, inputSchema, descriptor) {
+  try {
+    return JSON.stringify([
+      description,
+      inputSchema,
+      descriptor.annotations,
+      descriptor.exposedTo,
+    ]);
+  } catch (e) {
+    return null;
+  }
+}
+
+function createEntry(owner, item, publicName, componentDescription) {
+  let description = withComponentDescription(readDescription(item.descriptor, owner), componentDescription);
+  let inputSchema = readInputSchema(item.descriptor, owner);
+  return {
     name: publicName,
-    baseName: publicName,
-    key,
-    ownerId: id,
+    baseName: item.baseName,
+    key: item.key,
+    ownerId: ownerId(owner),
     ownerType: ownerType(owner),
     ownerName: ownerName(owner),
     componentDescription,
-    description: desc,
-    inputSchema: schema,
-    active: true,
+    description,
+    inputSchema,
+    signature: metadataSignature(description, inputSchema, item.descriptor),
+    active: false,
     nativeActive: false,
     controller: null,
   };
-  toolExecutors.set(entry, (input) => {
-    if ((isElementOwner(owner) && !owner.isConnected) || !shouldRegister(descriptor, owner, publicName)) {
-      return unavailableTool(publicName);
-    }
-    return executor(input);
-  });
-  let native = registerNativeTool(publicName, entry, descriptor);
-  entry.controller = native.controller;
-  entry.nativeActive = native.nativeActive;
-  return entry;
 }
 
-function makeEntry(publicName, key, descriptor, owner, executor) {
-  let componentDescription = readComponentDescription(owner);
-  if (typeof componentDescription !== 'string') {
-    return componentDescription.then((resolved) => {
-      return makeEntryWithComponentDescription(publicName, key, descriptor, owner, executor, resolved);
-    });
+function readOwnerEntry(owner) {
+  let owners = webMCPRegistry.store.owners;
+  let id = ownerId(owner);
+  return owners.has(id) ? owners.read(id) : {
+    ownerId: id,
+    ownerType: ownerType(owner),
+    ownerName: ownerName(owner),
+    toolsByKey: {},
+  };
+}
+
+function bindExecutor(entry, owner, item) {
+  toolExecutors.set(entry, (input) => {
+    if ((isElementOwner(owner) && !owner.isConnected) || !shouldRegister(item.descriptor, owner, entry.name)) {
+      return unavailableTool(entry.name);
+    }
+    return item.executor(input);
+  });
+}
+
+/** Registers a tool, or keeps the current registration when its metadata is the same. */
+function registerTool(owner, item, componentDescription) {
+  let tools = webMCPRegistry.store.tools;
+  let ownerEntry = readOwnerEntry(owner);
+  let currentName = ownerEntry.toolsByKey[item.key];
+  let current = currentName && tools.has(currentName) ? tools.read(currentName) : null;
+  if (current && current.baseName !== item.baseName) {
+    unregisterToolName(currentName);
+    current = null;
   }
-  return makeEntryWithComponentDescription(publicName, key, descriptor, owner, executor, componentDescription);
+  let publicName = current ? currentName : resolveName(item.baseName, ownerEntry.ownerId, item.key);
+  let entry = createEntry(owner, item, publicName, componentDescription);
+  let unchanged = current?.active && current.signature && current.signature === entry.signature
+    && (current.nativeActive || !getModelContext());
+  if (unchanged) {
+    entry = current;
+  } else {
+    unregisterToolName(publicName);
+    entry.active = true;
+  }
+  bindExecutor(entry, owner, item);
+  if (!unchanged) {
+    Object.assign(entry, registerNativeTool(publicName, entry, item.descriptor));
+    ownerEntry.toolsByKey[item.key] = publicName;
+    webMCPRegistry.store.owners.add(ownerEntry.ownerId, ownerEntry, true);
+    tools.add(publicName, entry, true);
+  }
+  return entry;
 }
 
 function createExplicitDesired(owner, key, descriptor) {
@@ -592,25 +657,26 @@ function createAutoDesired(owner, key, eventBinding, metadata) {
 }
 
 function collectDescriptorTools(owner) {
-  let result = [];
+  let descriptors = new Map();
   let store = owner?.localCtx?.store || owner?.store || {};
   for (let key in store) {
-    let val = store[key];
-    if (isToolDescriptor(val)) {
-      result.push(createExplicitDesired(owner, key, val));
+    if (isToolDescriptor(store[key])) {
+      descriptors.set(key, store[key]);
     }
   }
-  return result;
+  for (let [key, descriptor] of imperativeTools.get(owner) || []) {
+    descriptors.set(key, descriptor);
+  }
+  return [...descriptors].map(([key, descriptor]) => createExplicitDesired(owner, key, descriptor));
 }
 
 function collectAutoTools(owner, explicitKeys) {
   if (!isElementOwner(owner) || !(owner.mcpToolMode || owner.constructor?.mcpToolMode)) {
     return [];
   }
-  let handlers = owner[MCP.EVENTS_KEY] || [];
   let result = new Map();
   let seenCtx = new Set();
-  for (let item of handlers) {
+  for (let item of eventBindings(owner)) {
     if (!autoBindingAvailable(owner, item)) {
       continue;
     }
@@ -651,8 +717,7 @@ function clearDeps(owner) {
   let subs = ownerDeps.get(owner);
   if (subs) {
     for (let sub of subs) {
-      sub?.remove?.();
-      owner.allSubs?.delete?.(sub);
+      sub.remove();
     }
     ownerDeps.delete(owner);
   }
@@ -660,11 +725,7 @@ function clearDeps(owner) {
 
 function addDepSub(owner, dep) {
   let sub;
-  if (isElementOwner(owner)) {
-    let before = new Set(owner.allSubs);
-    owner.sub(dep, () => scheduleOwnerSync(owner), false);
-    sub = [...owner.allSubs].find((item) => !before.has(item));
-  } else if (dep.includes('/')) {
+  if (!isElementOwner(owner) && dep.includes('/')) {
     let slashIdx = dep.indexOf('/');
     let ctx = PubSub.getCtx(dep.slice(0, slashIdx), false);
     sub = ctx?.sub(dep.slice(slashIdx + 1), () => scheduleOwnerSync(owner), false);
@@ -692,14 +753,14 @@ function setupDeps(owner, desired) {
 }
 
 function scheduleOwnerSync(owner) {
-  if (pendingOwnerSync.has(owner)) {
-    return;
+  if (!pendingOwners.size) {
+    queueMicrotask(() => {
+      let owners = [...pendingOwners];
+      pendingOwners.clear();
+      syncOwners(owners);
+    });
   }
-  pendingOwnerSync.add(owner);
-  queueMicrotask(() => {
-    pendingOwnerSync.delete(owner);
-    syncWebMCPTools(owner);
-  });
+  pendingOwners.add(owner);
 }
 
 export class ToolDescriptor {
@@ -746,150 +807,124 @@ export const webMCPRegistry = (() => {
 })();
 
 /**
+ * Adds a tool to an owner. It stays until `unregisterWebMCPTools(owner)`.
  * @param {any} owner
  * @param {string} key
  * @param {ToolDescriptor} descriptor
  * @returns {(WebMCPRegistryEntry & {controller: AbortController | null}) | Promise<WebMCPRegistryEntry & {controller: AbortController | null}>}
  */
 export function registerWebMCPTool(owner, key, descriptor) {
-  let version = bumpOwnerVersion(owner);
-  let desired = createExplicitDesired(owner, key, descriptor);
-  let id = ownerId(owner);
-  let ownerEntry = webMCPRegistry.store.owners.has(id)
-    ? webMCPRegistry.store.owners.read(id)
-    : {
-      ownerId: id,
-      ownerType: ownerType(owner),
-      ownerName: ownerName(owner),
-      toolsByKey: {},
-    };
-  let existingName = ownerEntry.toolsByKey[key];
-  let publicName = existingName || resolveName(desired.baseName, id, key);
-  if (hasToolName(publicName)) {
-    unregisterToolName(publicName);
-  }
-  ownerEntry.toolsByKey[key] = publicName;
-  updateOwnerEntry(id, ownerEntry);
-  let entry = makeEntry(publicName, key, descriptor, owner, desired.executor);
-  if (entry instanceof Promise) {
-    return entry.then((resolvedEntry) => {
-      if (isCurrentOwnerVersion(owner, version)) {
-        webMCPRegistry.store.tools.add(publicName, resolvedEntry, true);
-      } else {
-        deactivateEntry(resolvedEntry);
-      }
-      return resolvedEntry;
-    }).catch((e) => {
-      setDiagnostic('lastError', e);
-      throw e;
-    });
-  }
-  webMCPRegistry.store.tools.add(publicName, entry, true);
-  return entry;
+  let descriptors = imperativeTools.get(owner) || new Map();
+  imperativeTools.set(owner, descriptors.set(key, descriptor));
+  // Subscribes to the descriptor's deps together with the other tools of the owner.
+  scheduleOwnerSync(owner);
+  let item = createExplicitDesired(owner, key, descriptor);
+  let register = (componentDescription) => {
+    let registrable = imperativeTools.get(owner)?.get(key) === descriptor
+      && (!isElementOwner(owner) || owner.isConnected)
+      && shouldRegister(descriptor, owner, item.baseName);
+    return registrable
+      ? registerTool(owner, item, componentDescription)
+      : createEntry(owner, item, item.baseName, componentDescription);
+  };
+  let description = componentDescriptionOf(owner);
+  return typeof description === 'string' ? register(description) : description.then(register);
 }
 
 /**
- * @param {any} owner
- * @param {string} id
- * @param {{ownerId: string, ownerType: string, ownerName: string, toolsByKey: Record<string, string>}} ownerEntry
- * @param {Array<{key: string, baseName: string, descriptor: ToolDescriptor, executor: Function}>} desired
- * @param {string} componentDescription
+ * Removes tools that are gone, hidden or renamed, and points the others at their current controls.
+ * @returns {Array<{key: string, baseName: string, descriptor: ToolDescriptor, executor: Function}>} Tools to register.
  */
-function applyDesiredTools(owner, id, ownerEntry, desired, componentDescription) {
-  let nextKeys = new Set();
-  for (let item of desired) {
-    nextKeys.add(item.key);
-    if (!shouldRegister(item.descriptor, owner, item.baseName)) {
-      let oldName = ownerEntry.toolsByKey[item.key];
-      if (oldName) {
-        unregisterToolName(oldName);
-        delete ownerEntry.toolsByKey[item.key];
-      }
-      continue;
-    }
-    let oldName = ownerEntry.toolsByKey[item.key];
-    if (oldName && webMCPRegistry.store.tools.read(oldName)?.baseName !== item.baseName) {
-      unregisterToolName(oldName);
-      oldName = null;
-    }
-    let publicName = oldName || resolveName(item.baseName, id, item.key);
-    if (hasToolName(publicName)) {
-      unregisterToolName(publicName);
-    }
-    let entry = makeEntryWithComponentDescription(publicName, item.key, item.descriptor, owner, item.executor, componentDescription);
-    entry.baseName = item.baseName;
-    ownerEntry.toolsByKey[item.key] = publicName;
-    webMCPRegistry.store.tools.add(publicName, entry, true);
-  }
-  for (let key in ownerEntry.toolsByKey) {
-    if (!nextKeys.has(key)) {
-      unregisterToolName(ownerEntry.toolsByKey[key]);
+function releaseOutdatedTools(owner, desired) {
+  let visible = desired.filter((item) => shouldRegister(item.descriptor, owner, item.baseName));
+  let items = new Map(visible.map((item) => [item.key, item]));
+  let { tools, owners } = webMCPRegistry.store;
+  let ownerEntry = readOwnerEntry(owner);
+  for (let [key, name] of Object.entries(ownerEntry.toolsByKey)) {
+    let entry = tools.has(name) ? tools.read(name) : null;
+    let item = items.get(key);
+    if (entry && entry.baseName === item?.baseName) {
+      bindExecutor(entry, owner, item);
+    } else {
+      unregisterToolName(name);
       delete ownerEntry.toolsByKey[key];
     }
   }
-  if (Object.keys(ownerEntry.toolsByKey).length) {
-    updateOwnerEntry(id, ownerEntry);
-  } else if (webMCPRegistry.store.owners.has(id)) {
-    webMCPRegistry.store.owners.delete(id);
+  if (!visible.length && owners.has(ownerEntry.ownerId)) {
+    owners.delete(ownerEntry.ownerId);
+  }
+  return visible;
+}
+
+/**
+ * Names are released for the whole batch before any tool registers, so list items can exchange them.
+ * @param {any[]} owners
+ * @param {boolean} [refreshDescription]
+ */
+function syncOwners(owners, refreshDescription = false) {
+  let ready = [];
+  for (let owner of owners) {
+    if (isElementOwner(owner)) {
+      if (!owner.isConnected) {
+        disconnectOwner(owner);
+        continue;
+      }
+      localCtxOwners.set(owner.localCtx, owner);
+    }
+    let version = bumpOwnerVersion(owner);
+    let desired = collectDesiredTools(owner);
+    setupDeps(owner, desired);
+    let visible = releaseOutdatedTools(owner, desired);
+    let description = componentDescriptionOf(owner, refreshDescription);
+    if (typeof description === 'string') {
+      ready.push({
+        owner,
+        visible,
+        description,
+      });
+      continue;
+    }
+    description.then((text) => {
+      if (isCurrentOwnerVersion(owner, version)) {
+        releaseOutdatedTools(owner, desired).forEach((item) => registerTool(owner, item, text));
+      }
+    }).catch((e) => setDiagnostic('lastError', e));
+  }
+  for (let { owner, visible, description } of ready) {
+    visible.forEach((item) => registerTool(owner, item, description));
   }
 }
 
 /** @param {any} owner */
 export function syncWebMCPTools(owner) {
   if (!owner) return;
-  if (isElementOwner(owner) && !owner.isConnected) {
-    unregisterWebMCPTools(owner);
-    return;
+  pendingOwners.delete(owner);
+  if (isElementOwner(owner) && owner.isConnected) {
+    attachParentBindings(owner).forEach(scheduleOwnerSync);
   }
-  let version = bumpOwnerVersion(owner);
-  let id = ownerId(owner);
-  let desired = collectDesiredTools(owner);
-  setupDeps(owner, desired);
-  let owners = webMCPRegistry.store.owners;
-  let ownerEntry = owners.has(id)
-    ? owners.read(id)
-    : {
-      ownerId: id,
-      ownerType: ownerType(owner),
-      ownerName: ownerName(owner),
-      toolsByKey: {},
-    };
-  let componentDescription = readComponentDescription(owner);
-  if (typeof componentDescription !== 'string') {
-    componentDescription.then((resolved) => {
-      if (!isCurrentOwnerVersion(owner, version)) return;
-      applyDesiredTools(owner, id, ownerEntry, desired, resolved);
-    }).catch((e) => setDiagnostic('lastError', e));
-    return;
-  }
-  applyDesiredTools(owner, id, ownerEntry, desired, componentDescription);
+  syncOwners([owner], true);
 }
 
-/** @param {any} owner */
-export function unregisterWebMCPTools(owner) {
-  if (!owner) return;
+/** Imperative tools are remembered and return with the next sync, as the component's own tools do. */
+function disconnectOwner(owner) {
+  pendingOwners.delete(owner);
   bumpOwnerVersion(owner);
-  let targets = owner[MCP.EVENT_TARGET_OWNERS_KEY];
-  if (targets) {
-    for (let target of targets) {
-      if (target[MCP.EVENTS_KEY]) {
-        target[MCP.EVENTS_KEY] = target[MCP.EVENTS_KEY].filter((entry) => entry.sourceOwner !== owner);
-      }
-      syncWebMCPTools(target);
-    }
-    targets.clear();
-  }
+  detachParentBindings(owner).forEach(scheduleOwnerSync);
   clearDeps(owner);
   let id = ownerId(owner);
   let owners = webMCPRegistry.store.owners;
   if (!owners.has(id)) {
     return;
   }
-  let ownerEntry = owners.read(id);
-  for (let key in ownerEntry.toolsByKey) {
-    unregisterToolName(ownerEntry.toolsByKey[key]);
-  }
+  Object.values(owners.read(id).toolsByKey).forEach(unregisterToolName);
   owners.delete(id);
+}
+
+/** @param {any} owner */
+export function unregisterWebMCPTools(owner) {
+  if (!owner) return;
+  imperativeTools.delete(owner);
+  disconnectOwner(owner);
 }
 
 /** @returns {WebMCPRegistryEntry[]} */
@@ -921,7 +956,11 @@ export function installWebMCP(SymbioteClass = Symbiote) {
   extensions.set('webmcp', {
     ...webMCPBindings,
     syncOwner: syncWebMCPTools,
-    disconnectOwner: unregisterWebMCPTools,
+    disconnectOwner,
+    itemChanged(item) {
+      scheduleOwnerSync(item);
+      parentBindingTargets(item).forEach(scheduleOwnerSync);
+    },
     contextRegistered(ctx, uid) {
       if (uid !== REGISTRY_UID) syncWebMCPTools(ctx);
     },
@@ -929,15 +968,13 @@ export function installWebMCP(SymbioteClass = Symbiote) {
       if (uid !== REGISTRY_UID) unregisterWebMCPTools(ctx);
     },
     contextChanged(ctx, prop) {
-      if (!ctx.uid || ctx === webMCPRegistry || ctx === webMCPRegistry.store.tools
-        || ctx === webMCPRegistry.store.owners || ctx === webMCPRegistry.store.diagnostics) {
+      let owner = ctx.uid ? ctx : localCtxOwners.get(ctx);
+      if (!owner || ctx === webMCPRegistry) {
         return;
       }
-      let owners = webMCPRegistry.store.owners;
-      let id = ownerId(ctx);
-      let existingOwner = owners.has(id) ? owners.read(id) : null;
-      if (isToolDescriptor(ctx.store[prop]) || existingOwner?.toolsByKey?.[prop]) {
-        syncWebMCPTools(ctx);
+      let registered = webMCPRegistry.store.owners.store[owner[MCP.OWNER_ID_KEY]];
+      if (isToolDescriptor(ctx.store[prop]) || registered?.toolsByKey[prop]) {
+        owner === ctx ? syncWebMCPTools(ctx) : scheduleOwnerSync(owner);
       }
     },
   });

@@ -27,6 +27,7 @@ export namespace WEBMCP_DICT {
         }
     }
     let EVENTS_KEY: string;
+    let FORWARDED_EVENTS_KEY: string;
     let TOOL_DESCRIPTOR_MARKER: string;
     let OWNER_ID_KEY: string;
     let SYNC_OWNER_KEY: string;

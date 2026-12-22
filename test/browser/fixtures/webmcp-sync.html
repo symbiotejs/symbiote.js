@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>WebMCP synchronization</title></head>
+<body>
+  <main></main>
+  <aside></aside>
+  <script type="module">
+    import Symbiote from '/core/Symbiote.js';
+    import { itemizeProcessor as keyedProcessor } from '/core/itemizeProcessor-keyed.js';
+    import '/core/webmcp.js';
+
+    Symbiote.mcpToolMode = true;
+
+    class SyncRow extends Symbiote {
+      init$ = {
+        title: '',
+        selectRow: () => this.$.title,
+      };
+    }
+    SyncRow.template = `
+      <button bind="onclick: selectRow">Select</button>
+      <button bind="onclick: ^removeRow">Remove</button>
+    `;
+    SyncRow.reg('sync-row');
+
+    class SyncList extends Symbiote {
+      descriptionCalls = 0;
+      componentDescription = async () => {
+        this.descriptionCalls++;
+        return `Description ${this.descriptionCalls}.`;
+      };
+      init$ = {
+        rows: [],
+        removeRow: (event) => event.target.closest('sync-row').$.title,
+      };
+    }
+    SyncList.template = '<div itemize="rows" item-tag="sync-row"></div>';
+    SyncList.reg('sync-list');
+
+    class KeyedList extends SyncList {
+      constructor() {
+        super();
+        this.templateProcessors.add(keyedProcessor);
+      }
+    }
+    KeyedList.reg('keyed-list');
+    window.__READY = true;
+  </script>
+</body>
+</html>
