@@ -2,6 +2,12 @@ export const WEBMCP_DICT = {
   TOOL_NAME_ATTR: 'toolname',
   TOOL_DESCRIPTION_ATTR: 'tooldescription',
   TOOL_AUTOSUBMIT_ATTR: 'toolautosubmit',
+  TOOL_TITLE_ATTR: 'tooltitle',
+  TOOL_HINT_ATTRS: {
+    toolreadonly: 'readOnlyHint',
+    toolconsequential: 'consequentialHint',
+    tooluntrusted: 'untrustedContentHint',
+  },
   TOOL_EVENTS: {
     onclick: { event: 'click', description: 'Activate control' },
     onsubmit: { event: 'submit', description: 'Submit form' },

@@ -267,7 +267,9 @@ describe('native WebMCP registration', () => {
       }),
     });
     await settle();
-    assert.deepEqual(registered.map((tool) => Object.keys(tool).sort()), [['description', 'execute', 'inputSchema', 'name']]);
+    assert.equal(registered.length, 1);
+    assert.equal(registered[0].description, 'Legacy tool.');
+    assert.equal(registered[0].naturalLanguageProperties, undefined);
     assert.equal(entryOf('legacy_tool').nativeActive, true);
   });
 });

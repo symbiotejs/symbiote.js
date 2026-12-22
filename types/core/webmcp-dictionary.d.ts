@@ -2,6 +2,12 @@ export namespace WEBMCP_DICT {
     let TOOL_NAME_ATTR: string;
     let TOOL_DESCRIPTION_ATTR: string;
     let TOOL_AUTOSUBMIT_ATTR: string;
+    let TOOL_TITLE_ATTR: string;
+    namespace TOOL_HINT_ATTRS {
+        let toolreadonly: string;
+        let toolconsequential: string;
+        let tooluntrusted: string;
+    }
     namespace TOOL_EVENTS {
         namespace onclick {
             let event: string;

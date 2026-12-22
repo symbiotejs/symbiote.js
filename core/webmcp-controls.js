@@ -1,3 +1,5 @@
+import { WEBMCP_DICT as MCP } from './webmcp-dictionary.js';
+
 /** @param {any} value */
 export function normalizeText(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -9,6 +11,18 @@ export function normalizeText(value) {
  */
 export function textAttribute(el, name) {
   return normalizeText(el?.getAttribute?.(name));
+}
+
+/**
+ * Boolean attributes, as `toolautosubmit`: only their presence matters.
+ * @param {any} el
+ * @returns {Object<string, boolean> | undefined}
+ */
+export function hintAttributes(el) {
+  let hints = Object.entries(MCP.TOOL_HINT_ATTRS)
+    .filter(([attr]) => el?.hasAttribute?.(attr))
+    .map(([, hint]) => [hint, true]);
+  return hints.length ? Object.fromEntries(hints) : undefined;
 }
 
 /** @param {any} el */
