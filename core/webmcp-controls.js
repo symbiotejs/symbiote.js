@@ -1,3 +1,4 @@
+import { emptySchema } from './webmcp-descriptor.js';
 import { WEBMCP_DICT as MCP } from './webmcp-dictionary.js';
 
 /** @param {any} value */
@@ -88,4 +89,68 @@ export function formBlocker(form, submitter) {
       return control.validationMessage ? `${name} (${normalizeText(control.validationMessage)})` : name;
     });
   return `the form has invalid fields: ${[...new Set(fields)].join(', ')}`;
+}
+
+/**
+ * Tool input of an editable control, and how to apply it.
+ * @param {any} el
+ * @param {string} prop Event binding, such as `oninput`.
+ */
+export function controlInput(el, prop) {
+  let editing = prop === 'oninput' || prop === 'onchange';
+  let supported = ['input', 'textarea', 'select'].includes(el?.localName);
+  if (!editing || !supported) {
+    return prop === 'oninput' ? null : { inputSchema: emptySchema(), apply() {} };
+  }
+  if (el.localName === 'input' && ['file', 'hidden', 'button', 'submit', 'reset', 'image'].includes(el.type)) {
+    return null;
+  }
+  let checked = el.localName === 'input' && ['checkbox', 'radio'].includes(el.type);
+  let multiple = el.localName === 'select' && el.multiple;
+  let numeric = el.localName === 'input' && ['number', 'range'].includes(el.type);
+  let property = checked ? 'checked' : 'value';
+  let type = checked ? 'boolean' : multiple ? 'array' : numeric ? ['string', 'number'] : 'string';
+  let field = { type, description: checked ? 'Checked state to apply to the control.' : 'Value to insert into the control.' };
+  let options = el.localName === 'select'
+    ? Array.from(el.options).filter((option) => !option.disabled && !option.parentElement?.disabled).map((option) => option.value)
+    : null;
+  let valueSchema = multiple ? { ...field, items: { type: 'string', enum: options } }
+    : options ? { ...field, enum: options } : field;
+  return {
+    inputSchema: {
+      ...emptySchema(),
+      properties: { [property]: valueSchema },
+      required: prop === 'oninput' ? [property] : [],
+    },
+    apply(args) {
+      if (!Object.hasOwn(args, property)) {
+        if (prop === 'oninput') {
+          throw new TypeError(`Input tool requires "${property}".`);
+        }
+        return;
+      }
+      let value = args[property];
+      let valid = checked ? typeof value === 'boolean'
+        : multiple ? Array.isArray(value) && value.every((item) => typeof item === 'string')
+        : typeof value === 'string' || (numeric && typeof value === 'number' && Number.isFinite(value));
+      if (!valid) {
+        throw new TypeError(`Invalid control "${property}".`);
+      }
+      if (options && !(multiple ? value : [value]).every((item) => options.includes(item))) {
+        throw new TypeError('Unknown or disabled select option.');
+      }
+      if (multiple) {
+        for (let option of el.options) {
+          option.selected = value.includes(option.value);
+        }
+      } else {
+        let previous = el[property];
+        el[property] = checked ? value : String(value);
+        if (!checked && el.value !== String(value)) {
+          el[property] = previous;
+          throw new TypeError('The control cannot accept this value.');
+        }
+      }
+    },
+  };
 }

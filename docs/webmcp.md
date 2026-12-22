@@ -387,6 +387,15 @@ Discovery returns metadata only. `title`, `outputSchema` and `annotations` are p
 
 Direct invocation is an application API and does not provide browser-mediated consent or enforce native `exposedTo` restrictions. An external transport adapter is responsible for authentication, authorization, target selection, input-schema validation, and result serialization. Symbiote supplies no MCP server or transport. Native browser registration options remain unchanged.
 
+## Development Warnings
+
+[Dev mode](./dev-mode.md) reports tools that agents or browsers cannot use well:
+
+- callbacks that failed: [W17](./dev-mode.md#w17) for `when()`, [W19](./dev-mode.md#w19) for the others
+- names that browsers reject ([W20](./dev-mode.md#w20)) or that needed a number ([W21](./dev-mode.md#w21))
+- tools without a description ([W22](./dev-mode.md#w22)) and controls left without a tool ([W23](./dev-mode.md#w23))
+- more than 50 tools on the page ([W24](./dev-mode.md#w24))
+
 ## Notes
 
 - This is an experimental release. Names, metadata shape, and browser APIs may change.

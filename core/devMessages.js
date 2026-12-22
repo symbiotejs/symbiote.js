@@ -105,6 +105,21 @@ let messages = new Map([
     fmt('W17', `WebMCP tool "${toolName}": when() failed, the tool is not registered. ${err}`)],
   [18, (toolName, err) =>
     fmt('W18', `WebMCP tool "${toolName}": native registerTool() failed. ${err}`)],
+  [19, (name, option, err) =>
+    fmt('W19', `WebMCP "${name}": ${option}() failed, a default is used instead. ${err}`)],
+  [20, (toolName) =>
+    fmt('W20', `WebMCP tool name ${preview(toolName)} is not valid, browsers reject it. Use 1 to 128 letters, digits, "_", "-" or ".".`)],
+  [21, (baseName, ownerName, toolName) =>
+    fmt('W21', `WebMCP tool name "${baseName}" is already in use, registered as "${toolName}". `
+      + 'Numbers depend on the registration order: set an id on the component or a unique tool name.', ownerName)],
+  [22, (toolName) =>
+    fmt('W22', `WebMCP tool "${toolName}" has no description, agents have only its name to go by. `
+      + 'Set "description", or "tooldescription" or a label on the control.')],
+  [23, (localName, key, controlName, event) =>
+    fmt('W23', `no WebMCP tool for "${event}" of <${controlName}>: the control has no label, "tooldescription" or "toolname".`, localName)],
+  [24, (count, ownerName, ownerCount) =>
+    fmt('W24', `the page has ${count} WebMCP tools, ${ownerCount} of them from "${ownerName}". `
+      + 'Agents choose better from a short list: hide unused tools with "when" or merge similar ones.')],
 ]);
 
 /**

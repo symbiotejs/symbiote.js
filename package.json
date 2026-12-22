@@ -146,13 +146,29 @@
       "types": "./types/core/warn.d.ts",
       "default": "./core/warn.js"
     },
+    "./core/webmcp-auto.js": {
+      "types": "./types/core/webmcp-auto.d.ts",
+      "default": "./core/webmcp-auto.js"
+    },
     "./core/webmcp-bindings.js": {
       "types": "./types/core/webmcp-bindings.d.ts",
       "default": "./core/webmcp-bindings.js"
     },
+    "./core/webmcp-checks.js": {
+      "types": "./types/core/webmcp-checks.d.ts",
+      "default": "./core/webmcp-checks.js"
+    },
     "./core/webmcp-controls.js": {
       "types": "./types/core/webmcp-controls.d.ts",
       "default": "./core/webmcp-controls.js"
+    },
+    "./core/webmcp-descriptions.js": {
+      "types": "./types/core/webmcp-descriptions.d.ts",
+      "default": "./core/webmcp-descriptions.js"
+    },
+    "./core/webmcp-descriptor.js": {
+      "types": "./types/core/webmcp-descriptor.d.ts",
+      "default": "./core/webmcp-descriptor.js"
     },
     "./core/webmcp-dictionary.js": {
       "types": "./types/core/webmcp-dictionary.d.ts",
@@ -169,6 +185,14 @@
     "./core/webmcp-native.js": {
       "types": "./types/core/webmcp-native.d.ts",
       "default": "./core/webmcp-native.js"
+    },
+    "./core/webmcp-owners.js": {
+      "types": "./types/core/webmcp-owners.d.ts",
+      "default": "./core/webmcp-owners.js"
+    },
+    "./core/webmcp-registry.js": {
+      "types": "./types/core/webmcp-registry.d.ts",
+      "default": "./core/webmcp-registry.js"
     },
     "./core/webmcp.js": {
       "types": "./types/core/webmcp.d.ts",
