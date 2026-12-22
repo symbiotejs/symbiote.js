@@ -160,7 +160,7 @@ Details: {"total":120,"*currency":"EUR"}
 
 ### Native forms
 
-Annotated forms with both `toolname` and `tooldescription` use the browser's declarative WebMCP implementation when available. Symbiote checks the document's imperative API and the declarative `SubmitEvent.agentInvoked` / `respondWith()` extensions. Imperative support alone does not cause forms to be skipped.
+Annotated forms with both `toolname` and `tooldescription` use the browser's declarative WebMCP implementation when available. Symbiote checks the registration API and the declarative `SubmitEvent.agentInvoked` / `respondWith()` extensions. Registration support alone does not cause forms to be skipped.
 
 Symbiote omits a duplicate automatic submission tool for the form, including an associated submit control bound to the same handler. Independent control actions remain eligible. The browser owns form schemas, `toolparamdescription`, submission responses, and the user-review behavior controlled by `toolautosubmit`.
 
@@ -269,6 +269,19 @@ The returned text is appended to each component-owned tool description.
 
 The text is read when the component renders, when it returns to the DOM, and when `syncWebMCPTools()` is called. Automatic updates, such as list changes and `deps`, reuse the last text, so a request inside the function is not repeated for them. Call `component.syncWebMCPTools()` when the context changes.
 
+## Browser Registration
+
+Symbiote registers tools with `window.toolManager` when the browser has it, and with `document.modelContext` otherwise. Components and descriptors are the same for both.
+
+`window.toolManager` requires an output schema for every tool:
+
+- automatic tools send the schema of their [response](#responses);
+- `ToolDescriptor` tools send a schema that accepts any result.
+
+It also needs `type: 'object'` at the root of `inputSchema`, which Symbiote adds when it is missing, and a serializable result, so `undefined` is passed to the browser as `null`.
+
+Browsers confirm a registration asynchronously. `nativeActive` is `false` until then and stays `false` if the browser rejects the tool, for example because of an invalid or duplicate name. A rejection is reported as [W18](./dev-mode.md#w18), and the next synchronization of the owner tries again.
+
 ## Direct Invocation
 
 Applications can discover and invoke tools through public APIs without native browser WebMCP support:
@@ -284,7 +297,7 @@ Use a currently registered name from discovery. `executeWebMCPTool(name, input =
 
 Thrown errors, rejected promises, refused calls, and unavailable tools return `{ isError: true, content: [{ type: 'text', text: '...' }] }`. Hidden or removed tools cannot be invoked. Calls already running are not cancelled when a tool is removed. Rediscover tools after interface changes; names identify current registrations, not permanent instances.
 
-Discovery returns metadata only. `nativeActive` indicates native browser registration; a value of `false` does not prevent direct invocation. Native registration failure also leaves direct invocation available.
+Discovery returns metadata only. `nativeActive` indicates [browser registration](#browser-registration); a value of `false` does not prevent direct invocation.
 
 Direct invocation is an application API and does not provide browser-mediated consent or enforce native `exposedTo` restrictions. An external transport adapter is responsible for authentication, authorization, target selection, input-schema validation, and result serialization. Symbiote supplies no MCP server or transport. Native browser registration options remain unchanged.
 

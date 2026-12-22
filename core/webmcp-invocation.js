@@ -1,5 +1,36 @@
 import { isToolDescriptor } from './webmcp-bindings.js';
 
+/** Describes every response built here, including errors. */
+export const RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    content: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          type: {
+            const: 'text',
+          },
+          text: {
+            type: 'string',
+          },
+        },
+        required: [
+          'type',
+          'text',
+        ],
+      },
+    },
+    isError: {
+      type: 'boolean',
+    },
+  },
+  required: [
+    'content',
+  ],
+};
+
 /** @param {string} text */
 function textResponse(text) {
   return {
