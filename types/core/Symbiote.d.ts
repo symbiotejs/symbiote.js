@@ -4,6 +4,7 @@ export class Symbiote<S> extends HTMLElement {
     static lazyObserver: IntersectionObserver;
     static __tpl: HTMLTemplateElement;
     static mcpToolMode: boolean;
+    static mcpToolState: boolean | string[];
     static componentDescription: string | (() => string | Promise<string>);
     static set devMode(val: boolean);
     static get devMode(): boolean;
@@ -21,6 +22,7 @@ export class Symbiote<S> extends HTMLElement {
     static set rootStyles(styles: string | CSSStyleSheet);
     static set shadowStyles(styles: string | CSSStyleSheet);
     constructor();
+    mcpToolState: boolean | string[];
     componentDescription: string | (() => string | Promise<string>);
     get Symbiote(): typeof Symbiote;
     initCallback(): void;

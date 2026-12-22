@@ -101,14 +101,19 @@ for (let mode of ['absent', 'native', 'rejected']) {
       owner.localName = 'direct-component';
       owner.isConnected = true;
       owner.mcpToolMode = true;
-      owner.localCtx = new PubSub({ count: 0 });
+      owner.localCtx = new PubSub({ count: 0, password: 'hunter2' });
       let target = {};
       owner.$ = {
+        get count() {
+          return owner.localCtx.read('count');
+        },
         async increment(event) {
           assert.equal(this, owner);
           assert.equal(event.target, target);
           assert.equal(event.currentTarget, target);
           assert.equal(event.type, 'webmcp');
+          event.preventDefault();
+          assert.equal(event.defaultPrevented, true);
           await Promise.resolve();
           owner.localCtx.pub('count', 1);
           return 'finished';
@@ -119,8 +124,13 @@ for (let mode of ['absent', 'native', 'rejected']) {
       t.after(() => api.unregisterWebMCPTools(owner));
       let name = 'increment_in_direct-component';
       let result = await api.executeWebMCPTool(name);
-      assert.match(result.content[0].text, /ok: finished/);
-      assert.match(result.content[0].text, /"count":1/);
+      assert.equal(result.content[0].text, 'Response status - ok: finished');
+      owner.mcpToolState = ['count'];
+      result = await api.executeWebMCPTool(name);
+      assert.equal(result.content[0].text, 'Response status - ok: finished\nDetails: {"count":1}');
+      owner.mcpToolState = true;
+      result = await api.executeWebMCPTool(name);
+      assert.equal(result.content[0].text, 'Response status - ok: finished\nDetails: {"count":1,"password":"hunter2"}');
       owner.$.increment = async () => { throw new Error('async handler failed'); };
       assert.match((await api.executeWebMCPTool(name)).content[0].text, /async handler failed/);
       owner.isConnected = false;

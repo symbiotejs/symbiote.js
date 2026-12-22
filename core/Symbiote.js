@@ -53,6 +53,15 @@ export class Symbiote extends HTMLElement {
   /** @type {Boolean} */
   static mcpToolMode = false;
 
+  /**
+   * State that automatic WebMCP tools return after a call: a list of keys, or `true` for all local state.
+   * @type {Boolean | string[]}
+   */
+  static mcpToolState;
+
+  /** @type {Boolean | string[]} */
+  mcpToolState;
+
   /** @type {string | (() => string | Promise<string>)} */
   static componentDescription;
 

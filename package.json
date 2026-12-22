@@ -150,9 +150,17 @@
       "types": "./types/core/webmcp-bindings.d.ts",
       "default": "./core/webmcp-bindings.js"
     },
+    "./core/webmcp-controls.js": {
+      "types": "./types/core/webmcp-controls.d.ts",
+      "default": "./core/webmcp-controls.js"
+    },
     "./core/webmcp-dictionary.js": {
       "types": "./types/core/webmcp-dictionary.d.ts",
       "default": "./core/webmcp-dictionary.js"
+    },
+    "./core/webmcp-invocation.js": {
+      "types": "./types/core/webmcp-invocation.d.ts",
+      "default": "./core/webmcp-invocation.js"
     },
     "./core/webmcp.js": {
       "types": "./types/core/webmcp.d.ts",

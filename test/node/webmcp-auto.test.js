@@ -155,6 +155,51 @@ describe('automatic WebMCP operations', () => {
     assert.equal(executeWebMCPTool('renamed_action').isError, true);
   });
 
+  it('returns every defined handler result without component state', (t) => {
+    let owner = ownerWith('<button>Run</button>', { password: 'hunter2' }, [['button', 'onclick', 'run']]);
+    let circular = {};
+    circular.self = circular;
+    let original = globalThis.Node;
+    t.after(() => { globalThis.Node = original; });
+    globalThis.Node = /** @type {any} */ (HTMLElement);
+    for (let [value, expected] of [
+      [undefined, ''],
+      ['', ''],
+      ['saved', ': saved'],
+      [0, ': 0'],
+      [false, ': false'],
+      [null, ': null'],
+      [{ changed: true }, ': {"changed":true}'],
+      [[1, 2], ': [1,2]'],
+      [circular, ': "[object Object]"'],
+      [owner, ''],
+      [{ owner, id: 1 }, ': {"id":1}'],
+    ]) {
+      owner.$.run = () => value;
+      syncWebMCPTools(owner);
+      let [tool] = getActiveWebMCPTools();
+      assert.equal(executeWebMCPTool(tool.name).content[0].text, `Response status - ok${expected}`);
+    }
+  });
+
+  it('keeps tools of disabled controls listed, refuses their calls, and prefers operable controls', () => {
+    let targets = [];
+    let owner = ownerWith('<button id="first" disabled>First</button><button id="second">Second</button>', {
+      run(event) { targets.push(event.target.id); },
+    }, [['#first', 'onclick', 'run'], ['#second', 'onclick', 'run']]);
+    let [tool] = getActiveWebMCPTools();
+    executeWebMCPTool(tool.name);
+    assert.deepEqual(targets, ['second']);
+    owner.querySelector('#second').setAttribute('aria-disabled', 'true');
+    syncWebMCPTools(owner);
+    [tool] = getActiveWebMCPTools();
+    assert.ok(tool);
+    let refused = executeWebMCPTool(tool.name);
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /cannot run: the control is disabled/);
+    assert.deepEqual(targets, ['second']);
+  });
+
   it('keeps explicit descriptors independent of automatic event filtering and HTML overrides', () => {
     let operation = new ToolDescriptor({ name: 'authored_operation', description: 'Authored description.', execute: () => 'authored' });
     ownerWith('<button toolname="ignored_name" tooldescription="Ignored description"></button>', { operation }, [['button', 'onmouseup', 'operation']]);

@@ -123,7 +123,40 @@ After mounting the component, invoke `executeWebMCPTool('edit_query', { value: '
 | Single select | `{ value: string }` from enabled options |
 | Multiple select | `{ value: string[] }` from enabled options |
 
-`oninput` requires a value. `onchange` also accepts an empty object to invoke the handler against the current control state. Invalid input, unsupported select options, and disabled/read-only/inert controls cannot insert data. File inputs and controls without a supported value interface need explicit tools. Automatic handlers retain the synthetic event with `type: 'webmcp'` and the selected control as `target` and `currentTarget`.
+`oninput` requires a value. `onchange` also accepts an empty object to invoke the handler against the current control state. Invalid input and unsupported select options are rejected. File inputs and controls without a supported value interface need explicit tools.
+
+### Invocation rules
+
+An automatic tool can do only what a user could do with its control at that moment. The call returns an error with the reason, and the handler does not run, when:
+
+- the control is disabled, including through a parent `fieldset`, or is inside an `inert` or `aria-disabled="true"` element
+- the control of an `oninput` or `onchange` tool is read-only
+- all submit buttons of the form are disabled
+- the form has invalid fields; the error lists them. `novalidate` on the form and `formnovalidate` on the submit button skip this check, as in native submission.
+
+Tools of such controls stay in the list, so they work again as soon as the control becomes available. When several controls share a handler, an available one represents the tool. Explicit `ToolDescriptor` tools are not checked against controls; use `when()` for them.
+
+Handlers receive an `Event` of type `webmcp` with the selected control as `target` and `currentTarget`. `preventDefault()` and the other event methods work. The event is not dispatched, so listeners on other elements do not run.
+
+### Responses
+
+The response contains the value returned by the handler: strings as text, other values as JSON. DOM nodes and functions are omitted. An arrow function without braces returns the value of its expression, so `() => this.$.user = data` sends `data` to the agent.
+
+Component state is not included by default. List the keys that agents may read in `mcpToolState`:
+
+```js
+class OrderPanel extends Symbiote {
+  static mcpToolMode = true;
+  static mcpToolState = ['total', '*currency'];
+}
+```
+
+```text
+Response status - ok
+Details: {"total":120,"*currency":"EUR"}
+```
+
+`mcpToolState` accepts any state key available through `this.$`, can also be set on an instance, and is inherited, so `Symbiote.mcpToolState` sets the default for all components. `true` returns the whole local state and `false` turns off an inherited setting. Use `true` only when the state holds nothing private.
 
 ### Native forms
 
@@ -230,9 +263,9 @@ let tools = getActiveWebMCPTools();
 let result = await executeWebMCPTool('submit_order_in_webmcp-panel', { note: 'Ready' });
 ```
 
-Use a currently registered name from discovery. `executeWebMCPTool(name, input = {})` invokes the same executor used by native WebMCP, preserving its owner and automatic event-binding context. Synchronous handlers return their result directly; asynchronous handlers return a promise. Automatic handler responses include the state snapshot after the handler finishes.
+Use a currently registered name from discovery. `executeWebMCPTool(name, input = {})` invokes the same executor used by native WebMCP, preserving its owner and automatic event-binding context. Synchronous handlers return their result directly; asynchronous handlers return a promise. See [Responses](#responses) for the format of automatic tools.
 
-Thrown errors, rejected promises, and unavailable tools return `{ isError: true, content: [{ type: 'text', text: '...' }] }`. Hidden or removed tools cannot be invoked. Calls already running are not cancelled when a tool is removed. Rediscover tools after interface changes; names identify current registrations, not permanent instances.
+Thrown errors, rejected promises, refused calls, and unavailable tools return `{ isError: true, content: [{ type: 'text', text: '...' }] }`. Hidden or removed tools cannot be invoked. Calls already running are not cancelled when a tool is removed. Rediscover tools after interface changes; names identify current registrations, not permanent instances.
 
 Discovery returns metadata only. `nativeActive` indicates native browser registration; a value of `false` does not prevent direct invocation. Native registration failure also leaves direct invocation available.
 

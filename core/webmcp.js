@@ -6,6 +6,8 @@ import { parseProp } from './parseProp.js';
 import { extensions } from './extensions.js';
 import { WEBMCP_DICT as MCP } from './webmcp-dictionary.js';
 import { isToolDescriptor, webMCPBindings } from './webmcp-bindings.js';
+import { controlBlocker, controlLabel, formBlocker, textAttribute } from './webmcp-controls.js';
+import { errorResponse, handlerResponse, toolEvent, unavailableTool } from './webmcp-invocation.js';
 
 /**
  * @typedef {Object} WebMCPToolResultText
@@ -73,21 +75,6 @@ function emptySchema() {
   };
 }
 
-function errorResponse(error) {
-  let message = error?.message || String(error);
-  return {
-    content: [{
-      type: 'text',
-      text: `Response status - error\nDetails: ${message}`,
-    }],
-    isError: true,
-  };
-}
-
-function unavailableTool(name) {
-  return errorResponse(new Error(`WebMCP tool "${name}" is not available.`));
-}
-
 function executeEntry(entry, input, name = entry?.name) {
   let executor = entry && toolExecutors.get(entry);
   if (!entry?.active || !executor) {
@@ -105,39 +92,6 @@ function deactivateEntry(entry) {
   entry.active = false;
   toolExecutors.delete(entry);
   entry.controller?.abort();
-}
-
-function textResponse(text) {
-  return {
-    content: [{
-      type: 'text',
-      text,
-    }],
-  };
-}
-
-function safeValue(val) {
-  if (isToolDescriptor(val) || typeof val === 'function') {
-    return undefined;
-  }
-  try {
-    JSON.stringify(val);
-    return val;
-  } catch (e) {
-    return String(val);
-  }
-}
-
-function stateSnapshot(owner) {
-  let store = owner?.localCtx?.store || owner?.store || {};
-  let snapshot = {};
-  for (let key in store) {
-    let val = safeValue(store[key]);
-    if (val !== undefined) {
-      snapshot[key] = val;
-    }
-  }
-  return snapshot;
 }
 
 /**
@@ -185,18 +139,6 @@ function sourceToolName(sourceOwner) {
   return sourceOwner && isElementOwner(sourceOwner)
     ? ownerToolName(sourceOwner)
     : '';
-}
-
-/**
- * @param {Element} [el]
- * @returns {{target: Element | undefined, currentTarget: Element | undefined, type: string}}
- */
-function syntheticEvent(el) {
-  return {
-    target: el,
-    currentTarget: el,
-    type: 'webmcp',
-  };
 }
 
 /**
@@ -475,36 +417,6 @@ function createExplicitDesired(owner, key, descriptor) {
   };
 }
 
-function normalizeText(value) {
-  return String(value ?? '').replace(/\s+/g, ' ').trim();
-}
-
-function textAttribute(el, name) {
-  return normalizeText(el?.getAttribute?.(name));
-}
-
-function controlLabel(el) {
-  let root = el?.getRootNode?.() || el?.ownerDocument;
-  let references = textAttribute(el, 'aria-labelledby').split(' ').filter(Boolean);
-  let label = references.map((id) => root?.getElementById?.(id)?.textContent || '').join(' ');
-  label = normalizeText(label) || textAttribute(el, 'aria-label');
-  if (!label) {
-    label = normalizeText(Array.from(el?.labels || [], (label) => {
-      let content = label.cloneNode(true);
-      content.querySelectorAll('input, textarea, select, button, meter, output, progress').forEach((control) => control.remove());
-      return content.textContent;
-    }).join(' '));
-  }
-  if (!label && (['button', 'a'].includes(el?.localName) || textAttribute(el, 'role') === 'button')) {
-    label = normalizeText(el.textContent);
-  }
-  if (!label && el?.localName === 'input' && ['button', 'submit', 'reset'].includes(el.type)) {
-    label = normalizeText(el.value);
-  }
-  label ||= textAttribute(el, 'title');
-  return label.length > 200 ? `${label.slice(0, 199)}…` : label;
-}
-
 function submissionForm(owner, binding) {
   let el = binding.el;
   if (binding.prop === 'onsubmit' && el?.localName === 'form') {
@@ -540,10 +452,14 @@ function autoBindingAvailable(owner, binding) {
       return false;
     }
   }
-  if (binding.prop === 'oninput' || binding.prop === 'onchange') {
-    return !el?.matches?.(':disabled') && !el?.readOnly && !el?.closest?.('[inert], [aria-disabled="true"]');
-  }
   return true;
+}
+
+function invocationBlocker(owner, binding) {
+  let el = binding.el;
+  let form = submissionForm(owner, binding);
+  return controlBlocker(el, binding.prop)
+    || (form ? formBlocker(form, form === el ? undefined : el) : '');
 }
 
 function autoControlInput(el, prop) {
@@ -626,6 +542,10 @@ function autoMetadata(owner, binding) {
   let control = el?.localName ? ` Control: <${el.localName}>${label ? ` ${JSON.stringify(label)}` : ''}.` : '';
   let id = textAttribute(el, 'id');
   description += `\nEvent: ${operation.event}.${control}${id ? ` ID: ${id}.` : ''} Component: <${ownerToolName(owner)}>.`;
+  if (controlBlocker(el, binding.prop)) {
+    // Bindings that share a handler share a tool; an operable control represents it first.
+    priority -= 10;
+  }
   return { name, description, priority, ...input };
 }
 
@@ -642,6 +562,10 @@ function createAutoDesired(owner, key, eventBinding, metadata) {
     inputSchema: metadata.inputSchema,
     when: () => autoBindingAvailable(owner, eventBinding),
     execute: (input) => {
+      let blocker = invocationBlocker(owner, eventBinding);
+      if (blocker) {
+        throw new Error(`The action cannot run: ${blocker}.`);
+      }
       let handler = owner.$?.[key];
       if (isToolDescriptor(handler)) {
         return handler.execute({}, owner);
@@ -650,14 +574,10 @@ function createAutoDesired(owner, key, eventBinding, metadata) {
         throw new Error(`Handler "${key}" is not available on <${tagName}>.`);
       }
       metadata.apply(input);
-      let result = handler.call(owner, syntheticEvent(eventBinding?.el));
-      let respond = (value) => {
-        let suffix = value ? `: ${value}` : '';
-        return textResponse(
-          `Response status - ok${suffix}\nDetails: ${JSON.stringify(stateSnapshot(owner))}`
-        );
-      };
-      return result?.then ? Promise.resolve(result).then(respond) : respond(result);
+      let result = handler.call(owner, toolEvent(eventBinding.el));
+      return result?.then
+        ? Promise.resolve(result).then((value) => handlerResponse(owner, value))
+        : handlerResponse(owner, result);
     },
   });
   return {

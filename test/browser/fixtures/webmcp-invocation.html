@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>WebMCP invocation</title></head>
+<body>
+  <webmcp-invocation ctx="INVOCATION"></webmcp-invocation>
+  <script type="module">
+    import Symbiote from '/core/Symbiote.js';
+    import '/core/webmcp.js';
+
+    class WebmcpInvocation extends Symbiote {
+      static mcpToolMode = true;
+      static mcpToolState = [
+        'paid',
+        '*theme',
+      ];
+      init$ = {
+        paid: 0,
+        saved: '',
+        password: 'hunter2',
+        '*theme': 'dark',
+      };
+      pay() {
+        this.$.paid++;
+        return this.$.paid;
+      }
+      save(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.$.saved = new FormData(event.currentTarget).get('email');
+        return {
+          prevented: event.defaultPrevented,
+        };
+      }
+    }
+    WebmcpInvocation.template = `
+      <fieldset id="payment"><button id="pay" bind="onclick: pay">Pay</button></fieldset>
+      <form bind="onsubmit: save" aria-label="Save profile">
+        <fieldset>
+          <label>Email<input name="email" type="email" required></label>
+          <label><input type="radio" name="plan" value="a" required>Plan</label>
+          <label><input type="radio" name="plan" value="b" required>Plan</label>
+        </fieldset>
+        <button id="save">Save</button>
+      </form>
+    `;
+    WebmcpInvocation.reg('webmcp-invocation');
+  </script>
+</body>
+</html>
