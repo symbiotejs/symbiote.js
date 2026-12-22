@@ -56,17 +56,41 @@ The generated tool name keeps the handler key and custom element tag:
 incrementCount_in_webmcp-counter
 ```
 
-Generated list item tools include item identity when available. For keyed `itemize` data, `_KEY_` is used:
+If this name is taken by another instance of the component, the element `id` is added, then a number: `save_in_user-form_billing`, `save_in_user-form-2`. The description includes the `id` in any case.
 
-```text
-selectItem_in_list-item_alpha
+### List tools
+
+Rows of an `itemize` list share one tool per action. The `item` input selects the row by its `_KEY_`, or by its index when there is no key:
+
+```js
+executeWebMCPTool('selectItem_in_list-item', { item: 'alpha' });
 ```
 
-Popup bindings such as `^removeItem` are registered on the ancestor component that owns the handler, with source item context included in the tool name:
+- The input schema lists the current items in page order. `item` can be omitted when the tool has a single row.
+- Popup bindings such as `^removeItem` belong to the ancestor component that owns the handler: `removeItem_in_task-list_task-item`.
+- Components inside a row are selected with the item of that row. Nested lists use a path, such as `alpha/1`.
+- Two lists of one component have separate tools. The second one gets the state key of its list in the name, and each description names its list.
+- When control labels or `tooldescription` texts differ between rows, they are listed next to the items. Otherwise an agent sees only the keys, so include the row's text in the label, for example `aria-label="Delete Milk"`, when a key says little.
+- Rows with different `toolname` values keep separate tools.
+- `toolconsequential` and `tooluntrusted` apply when any row has them, `toolreadonly` when all rows do.
+- A call for an item that has left the list, or whose row already shows another item, returns an error.
 
-```text
-removeItem_in_task-list_task-item_alpha
+Use stable `_KEY_` values: an index can point to another item after the list changes.
+
+Explicit `ToolDescriptor` values are not merged. A descriptor in the state of a row component creates a tool for every row, such as `inspect_in_list-item_alpha`. For long lists, define it on the list component with an input for the item.
+
+#### Migration from per-row tools
+
+Up to version 3.12.0, each row had its own automatic tools with the item in the name. Move the item to the input:
+
+```js
+// Before
+executeWebMCPTool('selectItem_in_list-item_alpha');
+// After
+executeWebMCPTool('selectItem_in_list-item', { item: 'alpha' });
 ```
+
+In `getActiveWebMCPTools()`, these tools have the `ownerType` `list` and one `ownerId` for the whole list.
 
 ### Action metadata
 
@@ -85,14 +109,14 @@ The proposal defines these attributes for forms; Symbiote also reads them on oth
 
 Description resolution uses `tooldescription`, then the control label, then an authored `toolname`, then an authored handler key. Labels use `aria-labelledby`, `aria-label`, associated labels, button/link text, or `title`; fallback label text is limited to 200 characters. Unlabeled framework-generated handlers are skipped when neither description nor tool name is supplied.
 
-The description includes the event, control tag and label, existing element ID when non-empty, and component/list-item identity. For example:
+The description includes the event, control tag and label, existing element ID when non-empty, list, and component. For example:
 
 ```text
 Expand or collapse the details panel.
 Event: click. Control: <button> "Details". ID: details-toggle. Component: <details-panel>.
 ```
 
-Bindings sharing a handler and source component produce one tool. An explicit description takes priority when choosing its binding; metadata and invocation target always come from that same binding. Call `component.syncWebMCPTools()` after changing labels or attributes to refresh descriptions, names, and eligibility. Name collisions use the existing `-N` suffix.
+Bindings sharing a handler and source component produce one tool. An explicit description takes priority when choosing its binding; metadata and invocation target always come from that same binding. Call `component.syncWebMCPTools()` after changing labels or attributes to refresh descriptions, names, and eligibility. Name collisions are resolved as described in [Automatic Tools](#automatic-tools).
 
 ### Titles and hints
 
@@ -327,7 +351,7 @@ class UserCard extends Symbiote {
 
 The returned text is appended to each component-owned tool description.
 
-The text is read when the component renders, when it returns to the DOM, and when `syncWebMCPTools()` is called. Automatic updates, such as list changes and `deps`, reuse the last text, so a request inside the function is not repeated for them. Call `component.syncWebMCPTools()` when the context changes.
+The text is read when the component renders, when it returns to the DOM, and when `syncWebMCPTools()` is called. List tools include the texts of all their rows, without repetitions, and wait until every row has its text. Automatic updates, such as list changes and `deps`, reuse the last text, so a request inside the function is not repeated for them. Call `component.syncWebMCPTools()` when the context changes.
 
 ## Browser Registration
 
@@ -371,7 +395,7 @@ Direct invocation is an application API and does not provide browser-mediated co
 - Browser-side tool registration follows component lifecycle: tools register when components render and unregister when components leave the DOM.
 - List, `deps` and component state updates are combined into one synchronization per component in the next microtask. `syncWebMCPTools()` runs at once.
 - A tool whose name, description, schema and options did not change keeps its registration.
-- When a list reuses an element for another item, its tools are renamed for the new item.
+- When rows are added, removed or reused for other items, the list tools are updated once in the next microtask, also after `syncWebMCPTools()` of a row.
 
 ---
 

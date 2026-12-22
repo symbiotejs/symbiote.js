@@ -62,7 +62,7 @@ export type WebMCPRegistryEntry = {
     name: string;
     key: string;
     ownerId: string;
-    ownerType: "component" | "context";
+    ownerType: "component" | "context" | "list";
     ownerName: string;
     componentDescription: string;
     title?: string;

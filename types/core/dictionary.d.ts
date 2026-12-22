@@ -21,5 +21,6 @@ export namespace DICT {
     let GENERATED_HANDLER_KEY: string;
     let ITEM_INDEX_KEY: string;
     let ITEM_KEY_KEY: string;
+    let LIST_DATA_KEY: string;
 }
 //# sourceMappingURL=dictionary.d.ts.map

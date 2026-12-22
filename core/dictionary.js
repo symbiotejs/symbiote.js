@@ -42,4 +42,6 @@ export const DICT = {
   // Itemize item index and stable identity:
   ITEM_INDEX_KEY: '__symbioteItemIndex',
   ITEM_KEY_KEY: '__symbioteItemKey',
+  // State key of the list, stored on its container:
+  LIST_DATA_KEY: '__symbioteListKey',
 };

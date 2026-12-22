@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>WebMCP list tools</title></head>
+<body>
+  <main></main>
+  <script type="module">
+    import Symbiote from '/core/Symbiote.js';
+    import { ToolDescriptor } from '/core/webmcp.js';
+
+    Symbiote.mcpToolMode = true;
+
+    class LikeButton extends Symbiote {
+      init$ = {
+        like: (event) => `${this.className || 'like'} ${event.target.closest('board-task').$.title}`,
+      };
+    }
+    LikeButton.template = '<button bind="onclick: like">Like</button>';
+    LikeButton.reg('like-button');
+
+    class BoardStep extends Symbiote {
+      init$ = {
+        name: '',
+      };
+    }
+    BoardStep.template = '<button bind="onclick: ^finishStep">Finish</button><button bind="onclick: ^dropStep">Drop</button>';
+    BoardStep.reg('board-step');
+
+    class BoardTask extends Symbiote {
+      init$ = {
+        title: '',
+        level: 'low',
+        levels: ['low', 'high'],
+        steps: [],
+        open: () => this.$.title,
+        setLevel: (event) => `${this.$.title} ${event.target.value}`,
+        finishStep: (event) => `${this.$.title} finished ${event.target.closest('board-step').$.name}`,
+        inspect: new ToolDescriptor({
+          execute: () => this.$.title,
+        }),
+      };
+    }
+    BoardTask.template = `
+      <button bind="onclick: open; textContent: title"></button>
+      <select toolname="set_level" bind="onchange: setLevel">
+        <option>low</option>
+        <option>high</option>
+      </select>
+      <button bind="onclick: ^remove" toolreadonly>Remove</button>
+      <like-button></like-button>
+      <like-button class="love"></like-button>
+      <div itemize="steps" item-tag="board-step"></div>
+    `;
+    BoardTask.reg('board-task');
+
+    class TaskBoard extends Symbiote {
+      init$ = {
+        todo: [],
+        done: [],
+        remove: (event) => event.target.closest('board-task').$.title,
+        dropStep: (event) => `dropped ${event.target.closest('board-step').$.name}`,
+      };
+    }
+    TaskBoard.template = `
+      <div itemize="todo" item-tag="board-task"></div>
+      <div itemize="done" item-tag="board-task"></div>
+    `;
+    TaskBoard.reg('task-board');
+
+    class NavMenu extends Symbiote {
+      init$ = {
+        pages: [],
+      };
+    }
+    NavMenu.template = `
+      <nav itemize="pages">
+        <template><a bind="@toolname: tool; onclick: go; textContent: title"></a></template>
+      </nav>
+    `;
+    NavMenu.reg('nav-menu');
+
+    class UserForm extends Symbiote {
+      init$ = {
+        save: () => this.id,
+      };
+    }
+    UserForm.template = '<button bind="onclick: save">Save</button>';
+    UserForm.reg('user-form');
+    window.__READY = true;
+  </script>
+</body>
+</html>

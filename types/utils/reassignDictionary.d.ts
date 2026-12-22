@@ -21,5 +21,6 @@ export function reassignDictionary(dict: Partial<any>): {
     GENERATED_HANDLER_KEY: string;
     ITEM_INDEX_KEY: string;
     ITEM_KEY_KEY: string;
+    LIST_DATA_KEY: string;
 };
 //# sourceMappingURL=reassignDictionary.d.ts.map
