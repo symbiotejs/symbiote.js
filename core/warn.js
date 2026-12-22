@@ -32,6 +32,9 @@ let CRITICAL = {
 let IDENTITY_ARGS = {
   1: 3,
   4: 1,
+  20: 1,
+  22: 1,
+  24: 0,
 };
 
 /**

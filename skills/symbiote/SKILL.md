@@ -186,7 +186,7 @@ Annotated forms with native declarative WebMCP support own their submission tool
 
 Explicit `ToolDescriptor` state values register independently of automatic event filtering and HTML metadata. Leave automatic mode disabled when exposing only selected actions. Descriptors own their names, descriptions, input schemas, and `execute` logic, with optional `title`, `outputSchema`, `annotations`, and `when`/`deps`. Pass the `signal` from the fourth `execute` argument to requests so that cancelled calls stop. Visibility dependencies must be explicit.
 
-Use `getActiveWebMCPTools()` to discover current registrations and `executeWebMCPTool(name, input)` to invoke the chosen tool within the user's authorized task. Rediscover after UI changes. Handle returned errors and verify the resulting UI or data state. Discovery and visibility are not authorization; the application or transport must enforce access controls and validate input.
+Use `getActiveWebMCPTools()` to discover current registrations and `executeWebMCPTool(name, input)` to invoke the chosen tool within the user's authorized task. Rediscover after UI changes. Handle returned errors and verify the resulting UI or data state. During development, load `core/devMessages.js` and fix warnings W17 to W24: failed callbacks, invalid or repeated names, missing descriptions, controls without a tool, and too many tools. Discovery and visibility are not authorization; the application or transport must enforce access controls and validate input.
 
 ## Security boundaries
 
