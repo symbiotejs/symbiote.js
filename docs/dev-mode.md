@@ -169,9 +169,9 @@ Fix: correct the `when()` callback; the error is included in the message. See [W
 
 ### W18
 
-The browser's native `registerTool()` rejected a WebMCP tool. The tool stays in the Symbiote registry but is not exposed natively.
+The browser's native `registerTool()` rejected a WebMCP tool, at once or through its promise. The tool stays in the Symbiote registry but is not exposed natively.
 
-Fix: check the error in the message, e.g. an invalid name or input schema. See [WebMCP](./webmcp.md).
+Fix: check the error in the message, e.g. an invalid name, a name already used by another script, or an invalid input schema. See [WebMCP](./webmcp.md).
 
 ---
 

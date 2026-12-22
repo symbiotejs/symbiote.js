@@ -177,7 +177,7 @@ describe('native WebMCP integration', () => {
       await page.goto(`${baseURL}/test/browser/fixtures/webmcp-forms.html`);
       await page.waitForFunction(() => window.__WEBMCP_FORMS_READY);
       let discovery = await page.evaluate(async () => ({
-        imperative: !!document.modelContext?.registerTool,
+        imperative: !!(window.toolManager || document.modelContext)?.registerTool,
         declarative: 'agentInvoked' in SubmitEvent.prototype && typeof SubmitEvent.prototype.respondWith === 'function',
         tools: (await import('/core/webmcp.js')).getActiveWebMCPTools(),
       }));
@@ -218,6 +218,7 @@ describe('native WebMCP integration', () => {
           for (let target of [document, navigator]) {
             Object.defineProperty(target, 'modelContext', { configurable: true, value: undefined });
           }
+          Object.defineProperty(window, 'toolManager', { configurable: true, value: undefined });
         });
       }
       await page.goto(`${baseURL}/test/browser/fixtures/webmcp.html`);

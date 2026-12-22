@@ -9,7 +9,8 @@ import {
   attachParentBindings, detachParentBindings, eventBindings, isToolDescriptor, parentBindingTargets, webMCPBindings,
 } from './webmcp-bindings.js';
 import { controlBlocker, controlLabel, formBlocker, textAttribute } from './webmcp-controls.js';
-import { errorResponse, handlerResponse, toolEvent, unavailableTool } from './webmcp-invocation.js';
+import { errorResponse, handlerResponse, RESPONSE_SCHEMA, toolEvent, unavailableTool } from './webmcp-invocation.js';
+import { hasNativeFormTools, hasNativeTools, registerNativeTool } from './webmcp-native.js';
 
 /**
  * @typedef {Object} WebMCPToolResultText
@@ -69,7 +70,6 @@ let descriptionCache = new WeakMap();
 let imperativeTools = new WeakMap();
 /** @type {WeakMap<PubSub, object>} */
 let localCtxOwners = new WeakMap();
-let _modelContext;
 
 function isElementOwner(owner) {
   return typeof HTMLElement !== 'undefined' && owner instanceof HTMLElement;
@@ -240,21 +240,6 @@ function ownerId(owner) {
   return owner[MCP.OWNER_ID_KEY];
 }
 
-function getModelContext() {
-  if (_modelContext) return _modelContext;
-  let docCtx = /** @type {any} */ (globalThis.document)?.modelContext;
-  if (docCtx?.registerTool) {
-    _modelContext = docCtx;
-    return _modelContext;
-  }
-  let navCtx = /** @type {any} */ (globalThis.navigator)?.modelContext;
-  if (navCtx?.registerTool) {
-    _modelContext = navCtx;
-    return _modelContext;
-  }
-  return null;
-}
-
 function ensureNestedCtx(root, key, init = {}) {
   let ctx = root.store[key];
   if (!(ctx instanceof PubSub)) {
@@ -344,44 +329,23 @@ function unregisterToolName(publicName) {
   tools.delete(publicName);
 }
 
-function registerNativeTool(publicName, toolEntry, descriptor) {
-  let modelContext = getModelContext();
-  setDiagnostic('apiAvailable', !!modelContext);
-  if (!modelContext) {
-    return {
-      controller: null,
-      nativeActive: false,
-    };
-  }
-  let controller = new AbortController();
-  let nativeTool = {
-    name: publicName,
-    description: toolEntry.description,
-    inputSchema: toolEntry.inputSchema,
-    execute(input = {}) {
-      return executeEntry(toolEntry, input);
-    },
-  };
-  if (descriptor.annotations) {
-    nativeTool.annotations = descriptor.annotations;
-  }
-  try {
-    modelContext.registerTool(nativeTool, {
-      signal: controller.signal,
-      exposedTo: descriptor.exposedTo,
-    });
-    return {
-      controller,
-      nativeActive: true,
-    };
-  } catch (e) {
-    setDiagnostic('lastError', e);
-    warnMsg(18, publicName, e);
-    return {
-      controller: null,
-      nativeActive: false,
-    };
-  }
+function exposeNatively(entry, { descriptor, outputSchema }) {
+  setDiagnostic('apiAvailable', hasNativeTools());
+  registerNativeTool(entry, {
+    name: entry.name,
+    description: entry.description,
+    inputSchema: entry.inputSchema,
+    outputSchema,
+    annotations: descriptor.annotations,
+    exposedTo: descriptor.exposedTo,
+    execute: (input = {}) => executeEntry(entry, input),
+  }, (error) => {
+    if (error) {
+      setDiagnostic('lastError', error);
+      warnMsg(18, entry.name, error);
+    }
+    webMCPRegistry.store.tools.notify(entry.name, entry);
+  });
 }
 
 /** @returns {string | null} Null when the metadata cannot be compared. */
@@ -451,7 +415,7 @@ function registerTool(owner, item, componentDescription) {
   let publicName = current ? currentName : resolveName(item.baseName, ownerEntry.ownerId, item.key);
   let entry = createEntry(owner, item, publicName, componentDescription);
   let unchanged = current?.active && current.signature && current.signature === entry.signature
-    && (current.nativeActive || !getModelContext());
+    && (current.controller || !hasNativeTools());
   if (unchanged) {
     entry = current;
   } else {
@@ -460,7 +424,8 @@ function registerTool(owner, item, componentDescription) {
   }
   bindExecutor(entry, owner, item);
   if (!unchanged) {
-    Object.assign(entry, registerNativeTool(publicName, entry, item.descriptor));
+    // Before the registry update: its subscribers can already remove the tool.
+    exposeNatively(entry, item);
     ownerEntry.toolsByKey[item.key] = publicName;
     webMCPRegistry.store.owners.add(ownerEntry.ownerId, ownerEntry, true);
     tools.add(publicName, entry, true);
@@ -494,15 +459,6 @@ function submissionForm(owner, binding) {
     return el.form;
   }
   return null;
-}
-
-function hasNativeFormTools(form) {
-  let doc = form.ownerDocument;
-  let prototype = doc?.defaultView?.SubmitEvent?.prototype;
-  // SubmitEvent's WebMCP extensions are gated by declarative support,
-  // independently of the imperative modelContext API.
-  return !!(doc?.modelContext?.registerTool && prototype
-    && 'agentInvoked' in prototype && typeof prototype.respondWith === 'function');
 }
 
 function autoBindingAvailable(owner, binding) {
@@ -650,6 +606,7 @@ function createAutoDesired(owner, key, eventBinding, metadata) {
     baseName: publicName,
     priority: metadata.priority,
     descriptor,
+    outputSchema: RESPONSE_SCHEMA,
     executor(input) {
       return descriptor.execute(input || {}, owner);
     },
