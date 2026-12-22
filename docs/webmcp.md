@@ -210,6 +210,21 @@ If a `ToolDescriptor` does not provide a custom `name`, component-owned tools us
 
 Context-owned descriptors keep the raw state key as the default name.
 
+A descriptor added to, replaced in, or deleted from component state after the first render updates the tools automatically.
+
+Use `registerWebMCPTool()` to add a tool without putting it into state:
+
+```js
+import { registerWebMCPTool, unregisterWebMCPTools } from '@symbiotejs/symbiote/webmcp';
+
+registerWebMCPTool(panel, 'export_order', new ToolDescriptor({
+  description: 'Export the visible order.',
+  execute: () => panel.exportOrder(),
+}));
+```
+
+Such a tool stays with its owner across updates and DOM moves, and takes priority over a state descriptor with the same key. `unregisterWebMCPTools(owner)` removes it together with the owner's other tools; the next synchronization restores only the tools defined by state and bindings.
+
 ## Context Tools
 
 `ToolDescriptor` values inside named or shared `PubSub` contexts are registered once per context:
@@ -252,6 +267,8 @@ class UserCard extends Symbiote {
 
 The returned text is appended to each component-owned tool description.
 
+The text is read when the component renders, when it returns to the DOM, and when `syncWebMCPTools()` is called. Automatic updates, such as list changes and `deps`, reuse the last text, so a request inside the function is not repeated for them. Call `component.syncWebMCPTools()` when the context changes.
+
 ## Direct Invocation
 
 Applications can discover and invoke tools through public APIs without native browser WebMCP support:
@@ -277,6 +294,9 @@ Direct invocation is an application API and does not provide browser-mediated co
 - Import `@symbiotejs/symbiote/webmcp` before rendering participating components.
 - The original `bind` attribute is preserved in `mcpToolMode` so agent tooling can inspect Symbiote-specific markup context.
 - Browser-side tool registration follows component lifecycle: tools register when components render and unregister when components leave the DOM.
+- List, `deps` and component state updates are combined into one synchronization per component in the next microtask. `syncWebMCPTools()` runs at once.
+- A tool whose name, description, schema and options did not change keeps its registration.
+- When a list reuses an element for another item, its tools are renamed for the new item.
 
 ---
 

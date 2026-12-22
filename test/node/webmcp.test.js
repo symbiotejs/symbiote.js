@@ -216,6 +216,41 @@ describe('WebMCP registry', () => {
     assert.equal(registered.has('imperative_op'), false);
   });
 
+  it('registerWebMCPTool follows deps and survives syncs until the owner is unregistered', async () => {
+    let ctxName = `manual-deps-${Date.now()}`;
+    let ctx = PubSub.registerCtx({
+      visible: false,
+      own: new ToolDescriptor({
+        execute: () => 'own',
+      }),
+    }, ctxName);
+    let entry = registerWebMCPTool(ctx, 'gated_op', new ToolDescriptor({
+      deps: ['visible'],
+      when: () => ctx.read('visible'),
+      execute: () => 'gated',
+    }));
+    assert.equal(entry.active, false);
+    await Promise.resolve();
+    assert.equal(registered.has('gated_op'), false);
+    ctx.pub('visible', true);
+    await Promise.resolve();
+    assert.equal(registered.get('gated_op').execute(), 'gated');
+    syncWebMCPTools(ctx);
+    assert.deepEqual([...registered.keys()].sort(), ['gated_op', 'own']);
+    registerWebMCPTool(ctx, 'gated_op', new ToolDescriptor({
+      name: 'renamed_op',
+      execute: () => 'renamed',
+    }));
+    assert.deepEqual([...registered.keys()].sort(), ['own', 'renamed_op']);
+
+    unregisterWebMCPTools(ctx);
+    await Promise.resolve();
+    assert.equal(registered.size, 0);
+    syncWebMCPTools(ctx);
+    assert.deepEqual([...registered.keys()], ['own']);
+    PubSub.deleteCtx(ctxName);
+  });
+
   it('unregisterWebMCPTools removes all owner tools without deleting the context', () => {
     let ctxName = `unreg-${Date.now()}`;
     let ctx = PubSub.registerCtx({

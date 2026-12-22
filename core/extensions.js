@@ -8,6 +8,7 @@
  * @property {(owner: any, prop: string, key: string, el: Element) => void} [binding]
  * @property {(value: any, owner: any, prop: string) => any} [bindingValue]
  * @property {(owner: any) => boolean} [preserveBindings]
+ * @property {(item: any) => void} [itemChanged] A connected list element now represents another item.
  * @property {(ctx: any, uid: string | Symbol) => void} [contextRegistered]
  * @property {(ctx: any, uid: string | Symbol) => void} [contextDeleted]
  * @property {(ctx: any, prop: any) => void} [contextChanged]

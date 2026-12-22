@@ -1,4 +1,8 @@
 export function isToolDescriptor(value: any): boolean;
+export function attachParentBindings(owner: any): Set<any>;
+export function detachParentBindings(owner: any): Set<any>;
+export function parentBindingTargets(owner: any): Set<any>;
+export function eventBindings(owner: any): MCPEventBinding[];
 export namespace webMCPBindings {
     export function beforeRender(owner: any): void;
     export { collectMcpEventHandler as binding };
@@ -9,10 +13,9 @@ export type MCPEventBinding = {
     prop: string;
     key: string;
     el: Element;
-    sourceKey?: string;
     sourceOwner?: import("./Symbiote.js").Symbiote<any>;
 };
-declare function collectMcpEventHandler(owner: any, prop: any, key: any, el: any): void;
+declare function collectMcpEventHandler(owner: any, prop: string, key: string, el: Element): void;
 declare function mcpToolMode(owner: any): boolean;
 export {};
 //# sourceMappingURL=webmcp-bindings.d.ts.map

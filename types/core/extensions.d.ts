@@ -6,6 +6,7 @@ export type Extension = {
     binding?: (owner: any, prop: string, key: string, el: Element) => void;
     bindingValue?: (value: any, owner: any, prop: string) => any;
     preserveBindings?: (owner: any) => boolean;
+    itemChanged?: (item: any) => void;
     contextRegistered?: (ctx: any, uid: string | Symbol) => void;
     contextDeleted?: (ctx: any, uid: string | Symbol) => void;
     contextChanged?: (ctx: any, prop: any) => void;
