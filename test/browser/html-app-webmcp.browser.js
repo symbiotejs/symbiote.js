@@ -45,13 +45,17 @@ async function executeAction(page, selector, label) {
       WEBMCP_DICT: MCP,
     } = await import('/core/webmcp-dictionary.js');
     let {
+      DICT,
+    } = await import('/core/dictionary.js');
+    let {
       getActiveWebMCPTools,
       executeWebMCPTool,
     } = await import('/core/webmcp.js');
     let owner = document.querySelector(selector);
     let binding = owner[MCP.EVENTS_KEY]?.find((binding) => binding.el.textContent.trim() === label);
-    let tool = binding && getActiveWebMCPTools().find((tool) => tool.ownerId === owner[MCP.OWNER_ID_KEY]
-      && tool.key === 'auto:' + binding.key);
+    let inList = !!owner.parentNode[DICT.LIST_DATA_KEY];
+    let tool = binding && getActiveWebMCPTools().find((tool) => tool.key === 'auto:' + binding.key
+      && (inList ? tool.ownerType === 'list' && tool.ownerName === owner.localName : tool.ownerId === owner[MCP.OWNER_ID_KEY]));
     if (!tool) {
       throw new Error('Missing fixture action: ' + label);
     }

@@ -110,6 +110,7 @@ export function setupItemize(fr, fnCtx, handler) {
     }
 
     let isLazy = el.hasAttribute('lazy');
+    Reflect.set(el, DICT.LIST_DATA_KEY, repeatDataKey);
     handler({ el, itemClass, repeatDataKey, clientSSR, isLazy });
 
     if (!globalThis.__SYMBIOTE_SSR) {

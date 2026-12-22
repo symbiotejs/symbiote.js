@@ -65,7 +65,7 @@ For a CDN module bundle:
 
 This entry loads WebMCP and enables automatic tools for foundation components before they register, including generated items and imported fragments. It re-exports the HTML-app components and the [WebMCP APIs](../docs/webmcp.md), so a module can import components, discovery and invocation from the same entry. Activation uses static module dependencies and works through bundlers or CDN wrappers without inspecting script tags. Ordinary Symbiote components keep their existing `mcpToolMode` setting. The standard `html-app` entry leaves WebMCP unloaded; the full example uses the WebMCP entry, while the compact Todo uses the standard entry.
 
-Automatic tools cover click, submit, change, and input operations. Incidental events such as mouseup and focus retain normal UI behavior without creating tools. Set `toolname` and `tooldescription` on an operation's control to provide a useful public name and description. Generated handlers without a description, label, or authored tool name are skipped. Descriptions include the event, control label, existing element ID, and component context.
+Automatic tools cover click, submit, change, and input operations. Incidental events such as mouseup and focus retain normal UI behavior without creating tools. Set `toolname` and `tooldescription` on an operation's control to provide a useful public name and description. Generated handlers without a description, label, or authored tool name are skipped. Descriptions include the event, control label, existing element ID, and component context. Rows of a list share one tool per action; its `item` input takes the record `id` or the Itemize key. See [list tools](../docs/webmcp.md#list-tools).
 
 For an existing `UI/note` property:
 

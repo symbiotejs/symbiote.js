@@ -162,6 +162,10 @@
       "types": "./types/core/webmcp-invocation.d.ts",
       "default": "./core/webmcp-invocation.js"
     },
+    "./core/webmcp-lists.js": {
+      "types": "./types/core/webmcp-lists.d.ts",
+      "default": "./core/webmcp-lists.js"
+    },
     "./core/webmcp-native.js": {
       "types": "./types/core/webmcp-native.d.ts",
       "default": "./core/webmcp-native.js"

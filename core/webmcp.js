@@ -9,6 +9,10 @@ import {
   attachParentBindings, detachParentBindings, eventBindings, isToolDescriptor, parentBindingTargets, webMCPBindings,
 } from './webmcp-bindings.js';
 import { controlBlocker, controlLabel, formBlocker, hintAttributes, textAttribute } from './webmcp-controls.js';
+import {
+  differs, identifyRows, itemPath, joinListScope, leaveListScope, listInputSchema, ListScope, listScopeOf, pickRow, scopesAround, sharedHints,
+  sortByPosition,
+} from './webmcp-lists.js';
 import { errorResponse, handlerResponse, RESPONSE_SCHEMA, toolEvent, unavailableTool } from './webmcp-invocation.js';
 import { hasNativeFormTools, hasNativeTools, holdNativeTools, registerNativeTool } from './webmcp-native.js';
 
@@ -50,7 +54,7 @@ import { hasNativeFormTools, hasNativeTools, holdNativeTools, registerNativeTool
  * @property {string} name
  * @property {string} key
  * @property {string} ownerId
- * @property {'component' | 'context'} ownerType
+ * @property {'component' | 'context' | 'list'} ownerType
  * @property {string} ownerName
  * @property {string} componentDescription
  * @property {string} [title]
@@ -135,9 +139,30 @@ function cleanIdentity(val) {
  * @returns {string}
  */
 function ownerName(owner) {
+  if (owner instanceof ListScope) {
+    return owner.tag;
+  }
   return isElementOwner(owner)
     ? (owner.constructor?.is || owner.localName)
     : String(owner?.uid || 'pubsub-context');
+}
+
+/**
+ * Different keys must give different names, so a hash stands in for characters that names do not allow.
+ * @param {any} key
+ * @returns {string}
+ */
+function itemToolName(key) {
+  let text = String(key);
+  let clean = cleanIdentity(text);
+  if (clean === text) {
+    return clean;
+  }
+  let hash = 0;
+  for (let char of text) {
+    hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  }
+  return `${clean || 'item'}-${hash.toString(36)}`;
 }
 
 /**
@@ -146,22 +171,8 @@ function ownerName(owner) {
  */
 function ownerToolName(owner) {
   let name = ownerName(owner);
-  if (!isElementOwner(owner)) {
-    return name;
-  }
-  let identity = owner[DICT.ITEM_KEY_KEY] ?? owner[DICT.ITEM_INDEX_KEY];
-  let clean = identity === undefined ? '' : cleanIdentity(identity);
-  return clean ? `${name}_${clean}` : name;
-}
-
-/**
- * @param {any} sourceOwner
- * @returns {string}
- */
-function sourceToolName(sourceOwner) {
-  return sourceOwner && isElementOwner(sourceOwner)
-    ? ownerToolName(sourceOwner)
-    : '';
+  let key = owner[DICT.ITEM_KEY_KEY] ?? owner[DICT.ITEM_INDEX_KEY];
+  return key === undefined ? name : `${name}_${itemToolName(key)}`;
 }
 
 /**
@@ -216,12 +227,25 @@ function readComponentDescription(owner) {
 }
 
 /**
+ * @param {ListScope} scope
+ * @returns {string | Promise<string>} Different texts of the rows, each on its own line.
+ */
+function listDescription(scope) {
+  let texts = [...scope.members].map((member) => componentDescriptionOf(member));
+  let join = (items) => [...new Set(items.filter(Boolean))].join('\n');
+  return texts.every((text) => typeof text === 'string') ? join(texts) : Promise.all(texts).then(join);
+}
+
+/**
  * Reused by automatic syncs, so list and dependency updates do not repeat the work or requests behind it.
  * @param {any} owner
  * @param {boolean} [refresh]
  * @returns {string | Promise<string>}
  */
 function componentDescriptionOf(owner, refresh = false) {
+  if (owner instanceof ListScope) {
+    return listDescription(owner);
+  }
   if (refresh || !descriptionCache.has(owner)) {
     let description = readComponentDescription(owner);
     descriptionCache.set(owner, description);
@@ -243,8 +267,11 @@ function withComponentDescription(desc, componentDescription) {
   return `${desc}\n\nComponent context:\n${componentDescription}`;
 }
 
-/** @returns {'component' | 'context'} */
+/** @returns {'component' | 'context' | 'list'} */
 function ownerType(owner) {
+  if (owner instanceof ListScope) {
+    return 'list';
+  }
   return isElementOwner(owner) ? 'component' : 'context';
 }
 
@@ -320,16 +347,20 @@ function shouldRegister(descriptor, owner, toolName) {
   }
 }
 
-function resolveName(baseName, ownerIdVal, key) {
+/** A name in use gets the id of the component or the key of the list, then a number. */
+function resolveName({ baseName, key, instance }, ownerIdVal) {
   let tools = webMCPRegistry.store.tools;
+  let available = (name) => {
+    let entry = tools.has(name) ? tools.read(name) : null;
+    return !entry || (entry.ownerId === ownerIdVal && entry.key === key);
+  };
+  let suffix = cleanIdentity(instance);
   let publicName = baseName;
-  let idx = 2;
-  while (tools.has(publicName)) {
-    let entry = tools.read(publicName);
-    if (entry?.ownerId === ownerIdVal && entry?.key === key) {
-      return publicName;
-    }
-    publicName = `${baseName}-${idx++}`;
+  if (!available(publicName) && suffix) {
+    baseName = publicName = `${baseName}_${suffix}`;
+  }
+  for (let idx = 2; !available(publicName); idx++) {
+    publicName = `${baseName}-${idx}`;
   }
   return publicName;
 }
@@ -432,7 +463,7 @@ function registerTool(owner, item, componentDescription) {
     unregisterToolName(currentName);
     current = null;
   }
-  let publicName = current ? currentName : resolveName(item.baseName, ownerEntry.ownerId, item.key);
+  let publicName = current ? currentName : resolveName(item, ownerEntry.ownerId);
   let entry = createEntry(owner, item, publicName, componentDescription);
   let unchanged = current?.active && current.signature && current.signature === entry.signature
     && (current.controller || !hasNativeTools());
@@ -460,6 +491,7 @@ function createExplicitDesired(owner, key, descriptor) {
   return {
     key,
     baseName: descriptor.name || defaultName,
+    instance: textAttribute(owner, 'id'),
     descriptor,
   };
 }
@@ -540,12 +572,8 @@ function autoControlInput(el, prop) {
       if (!valid) {
         throw new TypeError(`Invalid control "${property}".`);
       }
-      // Check current options, since a tool can outlive a change to the select.
-      if (options) {
-        let allowed = Array.from(el.options).filter((option) => !option.disabled && !option.parentElement?.disabled).map((option) => option.value);
-        if (!(multiple ? value : [value]).every((item) => allowed.includes(item))) {
-          throw new TypeError('Unknown or disabled select option.');
-        }
+      if (options && !(multiple ? value : [value]).every((item) => options.includes(item))) {
+        throw new TypeError('Unknown or disabled select option.');
       }
       if (multiple) {
         for (let option of el.options) {
@@ -563,80 +591,105 @@ function autoControlInput(el, prop) {
   };
 }
 
-function autoMetadata(owner, binding) {
-  let el = binding.el;
-  let operation = MCP.TOOL_EVENTS[binding.prop];
+function controlMetadata(owner, { el, prop, key }) {
   let name = textAttribute(el, MCP.TOOL_NAME_ATTR);
   let description = textAttribute(el, MCP.TOOL_DESCRIPTION_ATTR);
   let label = controlLabel(el);
-  let handler = owner.$?.[binding.key];
-  let authoredKey = !handler?.[DICT.GENERATED_HANDLER_KEY];
+  let authoredKey = !owner.$?.[key]?.[DICT.GENERATED_HANDLER_KEY];
   let priority = description ? 4 : label ? 3 : name ? 2 : authoredKey ? 1 : 0;
-  let input = autoControlInput(el, binding.prop);
+  let input = autoControlInput(el, prop);
   if (!priority || !input) {
     return null;
-  }
-  description ||= `${operation.description}: ${label || name || binding.key}.`;
-  let control = el?.localName ? ` Control: <${el.localName}>${label ? ` ${JSON.stringify(label)}` : ''}.` : '';
-  let id = textAttribute(el, 'id');
-  description += `\nEvent: ${operation.event}.${control}${id ? ` ID: ${id}.` : ''} Component: <${ownerToolName(owner)}>.`;
-  if (controlBlocker(el, binding.prop)) {
-    // Bindings that share a handler share a tool; an operable control represents it first.
-    priority -= 10;
   }
   return {
     name,
     title: textAttribute(el, MCP.TOOL_TITLE_ATTR),
     description,
+    label,
     annotations: hintAttributes(el),
-    priority,
-    ...input,
+    inputSchema: input.inputSchema,
+    // Bindings that share a handler share a tool; an operable control represents it first.
+    priority: controlBlocker(el, prop) ? priority - 10 : priority,
   };
 }
 
-function createAutoDesired(owner, key, eventBinding, metadata) {
-  let tagName = ownerName(owner);
-  let toolOwnerName = ownerToolName(owner);
-  let sourceName = sourceToolName(eventBinding?.sourceOwner);
-  let sourceSuffix = sourceName ? `_${sourceName}` : '';
-  let publicName = metadata.name || `${key}_in_${toolOwnerName}${sourceSuffix}`;
-  let sourceDescription = sourceName ? ` Source binding: <${sourceName}>.` : '';
-  let descriptor = new ToolDescriptor({
-    name: publicName,
-    title: metadata.title,
-    description: `${metadata.description}${sourceDescription}`,
-    inputSchema: metadata.inputSchema,
-    outputSchema: RESPONSE_SCHEMA,
-    annotations: metadata.annotations,
-    when: () => autoBindingAvailable(owner, eventBinding),
-    execute: (input, _owner, _event, options) => {
-      let blocker = invocationBlocker(owner, eventBinding);
-      if (blocker) {
-        throw new Error(`The action cannot run: ${blocker}.`);
-      }
-      let handler = owner.$?.[key];
-      if (isToolDescriptor(handler)) {
-        return handler.execute({}, owner, undefined, options);
-      }
-      if (typeof handler !== 'function') {
-        throw new Error(`Handler "${key}" is not available on <${tagName}>.`);
-      }
-      metadata.apply(input);
-      let result = handler.call(owner, toolEvent(eventBinding.el));
-      return result?.then
-        ? Promise.resolve(result).then((value) => handlerResponse(owner, value))
-        : handlerResponse(owner, result);
-    },
-  });
+/**
+ * Texts that differ between rows are listed in the description of the `item` input instead.
+ * @param {import('./webmcp-lists.js').ToolBinding} main
+ * @param {import('./webmcp-lists.js').ToolBinding[]} bindings
+ */
+function autoDescription({ owner, source, path, binding, metadata }, bindings) {
+  let { el, key, sourceOwner } = binding;
+  let operation = MCP.TOOL_EVENTS[binding.prop];
+  let label = differs(bindings, 'label') ? '' : metadata.label;
+  let text = differs(bindings, 'description') ? '' : metadata.description;
+  let single = path === null;
+  let id = single && textAttribute(el, 'id');
+  let list = !single && listScopeOf(source)?.list;
+  let component = single && textAttribute(owner, 'id');
+  return [
+    `${text || `${operation.description}: ${label || metadata.name || key}.`}\nEvent: ${operation.event}.`,
+    el?.localName && `Control: <${el.localName}>${label ? ` ${JSON.stringify(label)}` : ''}.`,
+    id && `ID: ${id}.`,
+    list && `List: ${list}.`,
+    `Component: <${ownerName(owner)}${component ? ` id="${component}"` : ''}>.`,
+    sourceOwner && `Source binding: <${ownerName(sourceOwner)}>.`,
+  ].filter(Boolean).join(' ');
+}
+
+/** @param {import('./webmcp-lists.js').ToolBinding} toolBinding */
+function invokeBinding({ owner, binding }, input, options) {
+  if (!owner.isConnected || !autoBindingAvailable(owner, binding)) {
+    throw new Error('The control of this action is not available.');
+  }
+  let blocker = invocationBlocker(owner, binding);
+  if (blocker) {
+    throw new Error(`The action cannot run: ${blocker}.`);
+  }
+  let handler = owner.$?.[binding.key];
+  if (isToolDescriptor(handler)) {
+    return handler.execute({}, owner, undefined, options);
+  }
+  if (typeof handler !== 'function') {
+    throw new Error(`Handler "${binding.key}" is not available on <${ownerName(owner)}>.`);
+  }
+  autoControlInput(binding.el, binding.prop).apply(input);
+  let result = handler.call(owner, toolEvent(binding.el));
+  return result?.then
+    ? Promise.resolve(result).then((value) => handlerResponse(owner, value))
+    : handlerResponse(owner, result);
+}
+
+/**
+ * @param {string} key
+ * @param {import('./webmcp-lists.js').ToolBinding[]} bindings One for every row, or a single one outside of lists.
+ */
+function createAutoDesired(key, bindings) {
+  let main = bindings.reduce((best, item) => item.metadata.priority > best.metadata.priority ? item : best);
+  let { owner, source, binding, metadata } = main;
+  let rows = main.path === null ? null : identifyRows(bindings);
+  let sourceSuffix = binding.sourceOwner ? `_${ownerName(source)}` : '';
+  let publicName = metadata.name || `${binding.key}_in_${ownerName(owner)}${sourceSuffix}`;
   return {
-    key: sourceName ? `auto:${key}@${sourceName}` : `auto:${key}`,
+    key: `auto:${key}`,
     baseName: publicName,
-    priority: metadata.priority,
-    descriptor,
+    instance: listScopeOf(source)?.instance ?? textAttribute(owner, 'id'),
+    descriptor: new ToolDescriptor({
+      name: publicName,
+      title: differs(bindings, 'title') ? '' : metadata.title,
+      description: autoDescription(main, bindings),
+      inputSchema: rows ? listInputSchema(rows) : metadata.inputSchema,
+      outputSchema: RESPONSE_SCHEMA,
+      annotations: sharedHints(bindings),
+      when: () => bindings.some((item) => autoBindingAvailable(item.owner, item.binding)),
+      execute({ item, ...input }, _owner, _event, options) {
+        return invokeBinding(rows ? pickRow(rows, item) : main, input, options);
+      },
+    }),
   };
 }
 
-function collectDescriptorTools(owner) {
+function descriptorsOf(owner) {
   let descriptors = new Map();
   let store = owner?.localCtx?.store || owner?.store || {};
   for (let key in store) {
@@ -647,50 +700,81 @@ function collectDescriptorTools(owner) {
   for (let [key, descriptor] of imperativeTools.get(owner) || []) {
     descriptors.set(key, descriptor);
   }
-  return [...descriptors].map(([key, descriptor]) => createExplicitDesired(owner, key, descriptor));
+  return descriptors;
 }
 
-function collectAutoTools(owner, explicitKeys) {
-  if (!isElementOwner(owner) || !(owner.mcpToolMode || owner.constructor?.mcpToolMode)) {
+/** Contexts used by the bindings get their own tools on the way. */
+function localBindings(owner, seenCtx) {
+  if (!(owner.mcpToolMode || owner.constructor?.mcpToolMode)) {
     return [];
   }
-  let result = new Map();
-  let seenCtx = new Set();
-  for (let item of eventBindings(owner)) {
-    if (!autoBindingAvailable(owner, item)) {
-      continue;
+  let explicit = descriptorsOf(owner);
+  return eventBindings(owner).filter((binding) => {
+    if (explicit.has(binding.key) || !autoBindingAvailable(owner, binding)) {
+      return false;
     }
-    if (item.sourceOwner && (!item.sourceOwner.isConnected || explicitKeys.has(item.key))) {
-      continue;
-    }
-    let sourceName = sourceToolName(item.sourceOwner);
-    let toolKey = sourceName ? `${item.key}@${sourceName}` : item.key;
-    if (explicitKeys.has(item.key)) {
-      continue;
-    }
-    let parsed = parseProp(item.key, owner);
+    let parsed = parseProp(binding.key, owner);
     if (parsed?.scope === 'named' && parsed.ctx && !seenCtx.has(parsed.ctx)) {
       seenCtx.add(parsed.ctx);
       if (!webMCPRegistry.store.owners.has(ownerId(parsed.ctx))) {
         syncWebMCPTools(parsed.ctx);
       }
     }
-    if (parsed?.scope !== 'local' || typeof owner.$?.[item.key] !== 'function') {
-      continue;
-    }
-    let metadata = autoMetadata(owner, item);
-    if (metadata && (!result.has(toolKey) || result.get(toolKey).priority < metadata.priority)) {
-      result.set(toolKey, createAutoDesired(owner, item.key, item, metadata));
+    return parsed?.scope === 'local' && typeof owner.$?.[binding.key] === 'function';
+  });
+}
+
+/** Inside lists, the tools belong to the list scope of the component. */
+function handlerOwners(owner) {
+  if (owner instanceof ListScope) {
+    return [...owner.members];
+  }
+  return isElementOwner(owner) && !listScopeOf(owner) ? [owner] : [];
+}
+
+function collectAutoTools(owner) {
+  /** @type {Map<string, Map<any, import('./webmcp-lists.js').ToolBinding>>} One control for each handler and source. */
+  let handlers = new Map();
+  let seenCtx = new Set();
+  for (let handlerOwner of handlerOwners(owner)) {
+    for (let binding of localBindings(handlerOwner, seenCtx)) {
+      let metadata = controlMetadata(handlerOwner, binding);
+      if (!metadata) {
+        continue;
+      }
+      let source = binding.sourceOwner || handlerOwner;
+      let place = binding.sourceOwner ? `@${ownerId(listScopeOf(source) || source)}` : '';
+      let handlerKey = `${binding.key}${place}`;
+      let sources = handlers.get(handlerKey) || new Map();
+      handlers.set(handlerKey, sources);
+      let current = sources.get(source);
+      if (!current || current.metadata.priority < metadata.priority) {
+        sources.set(source, {
+          owner: handlerOwner,
+          source,
+          path: itemPath(source),
+          binding,
+          metadata,
+        });
+      }
     }
   }
-  return [...result.values()];
+  /** @type {Map<string, import('./webmcp-lists.js').ToolBinding[]>} Rows with their own tool names stay separate. */
+  let groups = new Map();
+  for (let [handlerKey, sources] of handlers) {
+    for (let item of sources.values()) {
+      let key = item.path !== null && item.metadata.name ? `${handlerKey}:${item.metadata.name}` : handlerKey;
+      let group = groups.get(key) || [];
+      groups.set(key, group);
+      group.push(item);
+    }
+  }
+  return [...groups].map(([key, bindings]) => createAutoDesired(key, sortByPosition(bindings)));
 }
 
 function collectDesiredTools(owner) {
-  let explicit = collectDescriptorTools(owner);
-  let explicitKeys = new Set(explicit.map((item) => item.key));
-  let auto = collectAutoTools(owner, explicitKeys);
-  return [...explicit, ...auto];
+  let explicit = [...descriptorsOf(owner)].map(([key, descriptor]) => createExplicitDesired(owner, key, descriptor));
+  return [...explicit, ...collectAutoTools(owner)];
 }
 
 function clearDeps(owner) {
@@ -735,9 +819,16 @@ function setupDeps(owner, desired) {
 function scheduleOwnerSync(owner) {
   if (!pendingOwners.size) {
     queueMicrotask(() => {
-      let owners = [...pendingOwners];
+      let owners = new Set(pendingOwners);
       pendingOwners.clear();
-      syncOwners(owners);
+      for (let owner of owners) {
+        let scope = owner instanceof ListScope ? owner : listScopeOf(owner);
+        if (scope) {
+          scope.refreshed = false;
+          owners.add(scope);
+        }
+      }
+      syncOwners([...owners]);
     });
   }
   pendingOwners.add(owner);
@@ -893,6 +984,7 @@ export function syncWebMCPTools(owner) {
   if (!owner) return;
   pendingOwners.delete(owner);
   if (isElementOwner(owner) && owner.isConnected) {
+    joinListScope(owner).forEach(scheduleOwnerSync);
     attachParentBindings(owner).forEach(scheduleOwnerSync);
   }
   syncOwners([owner], true);
@@ -902,6 +994,10 @@ export function syncWebMCPTools(owner) {
 function disconnectOwner(owner) {
   pendingOwners.delete(owner);
   bumpOwnerVersion(owner);
+  let scope = leaveListScope(owner);
+  if (scope) {
+    scheduleOwnerSync(scope);
+  }
   detachParentBindings(owner).forEach(scheduleOwnerSync);
   clearDeps(owner);
   let id = ownerId(owner);
@@ -953,7 +1049,14 @@ export function installWebMCP(SymbioteClass = Symbiote) {
     disconnectOwner,
     itemChanged(item) {
       scheduleOwnerSync(item);
-      parentBindingTargets(item).forEach(scheduleOwnerSync);
+      for (let scope of scopesAround(item)) {
+        if (scope.refreshed) continue;
+        scope.refreshed = true;
+        scheduleOwnerSync(scope);
+        for (let member of scope.members) {
+          parentBindingTargets(member).forEach(scheduleOwnerSync);
+        }
+      }
     },
     contextRegistered(ctx, uid) {
       if (uid !== REGISTRY_UID) syncWebMCPTools(ctx);

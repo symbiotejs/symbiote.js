@@ -236,9 +236,9 @@ describe('native WebMCP integration', () => {
           named: await executeWebMCPTool('named_descriptor', { value: 'direct' }),
           shared: await executeWebMCPTool('sharedDescriptor', { value: 'direct' }),
           hidden: await executeWebMCPTool('run_tool_in_webmcp-descriptor'),
-          selected: await executeWebMCPTool('selectItem_in_list-item-obj_alpha'),
-          removed: await executeWebMCPTool('onListItemRemove_in_webmcp-counter_list-item-obj_alpha'),
-          staleItem: await executeWebMCPTool('selectItem_in_list-item-obj_alpha'),
+          selected: await executeWebMCPTool('selectItem_in_list-item-obj', { item: 'alpha' }),
+          removed: await executeWebMCPTool('onListItemRemove_in_webmcp-counter_list-item-obj', { item: 'alpha' }),
+          staleItem: await executeWebMCPTool('selectItem_in_list-item-obj', { item: 'alpha' }),
         };
       });
       assert.equal(result.nativeActive, nativeAvailable);
@@ -345,9 +345,8 @@ describe('native WebMCP integration', () => {
 
   it('registers meaningful component, context, and item tools without overview tools', async () => {
     let page = await openFixture();
-    await waitForTool(page, 'selectItem_in_list-item-obj_alpha');
-    await waitForTool(page, 'selectItem_in_list-item-obj_beta');
-    await waitForTool(page, 'onListItemRemove_in_webmcp-counter_list-item-obj_alpha');
+    await waitForTool(page, 'selectItem_in_list-item-obj');
+    await waitForTool(page, 'onListItemRemove_in_webmcp-counter_list-item-obj');
     await waitForTool(page, 'localProp_in_webmcp-binding-child');
     await waitForTool(page, 'named_descriptor');
     await waitForTool(page, 'sharedDescriptor');
@@ -355,9 +354,9 @@ describe('native WebMCP integration', () => {
 
     assert.ok(names.includes('incrementCount_in_webmcp-counter'));
     assert.ok(names.includes('delete_in_webmcp-counter'));
-    assert.ok(names.includes('selectItem_in_list-item-obj_alpha'));
-    assert.ok(names.includes('selectItem_in_list-item-obj_beta'));
-    assert.ok(names.includes('onListItemRemove_in_webmcp-counter_list-item-obj_alpha'));
+    assert.equal(names.filter((name) => name.startsWith('selectItem_in_list-item-obj')).length, 1);
+    assert.equal(names.filter((name) => name.startsWith('onListItemRemove_in_webmcp-counter_list-item-obj')).length, 1);
+    assert.deepEqual((await getTool(page, 'selectItem_in_list-item-obj')).inputSchema.properties.item.enum, ['alpha', 'beta', 'gamma']);
     assert.ok(names.includes('localProp_in_webmcp-binding-child'));
     assert.ok(names.includes('named_descriptor'));
     assert.ok(names.includes('sharedDescriptor'));
@@ -376,13 +375,18 @@ describe('native WebMCP integration', () => {
 
   it('executes popup-bound list item tools on the ancestor component', async () => {
     let page = await openFixture();
-    let toolName = 'onListItemRemove_in_webmcp-counter_list-item-obj_alpha';
+    let toolName = 'onListItemRemove_in_webmcp-counter_list-item-obj';
     await waitForTool(page, toolName);
 
-    let removeResult = outputOf(await executeTool(page, toolName));
+    let removeResult = outputOf(await executeTool(page, toolName, { item: 'alpha' }));
     assert.match(JSON.stringify(removeResult), /Response status - ok/);
-    await waitForNoTool(page, 'selectItem_in_list-item-obj_alpha');
-    await waitForNoTool(page, toolName);
+    let staleResult = outputOf(await executeTool(page, toolName, { item: 'alpha' }));
+    assert.match(JSON.stringify(staleResult), /is not in the list/);
+    await page.waitForFunction(async () => {
+      let { getActiveWebMCPTools } = await import('/core/webmcp.js');
+      let listTools = getActiveWebMCPTools().filter((tool) => tool.name.includes('list-item-obj'));
+      return listTools.length && listTools.every((tool) => !tool.inputSchema.properties.item.enum.includes('alpha'));
+    });
     assert.equal(await page.$eval('webmcp-counter', (el) => el.textContent.includes('Alpha')), false);
 
     await page.close();
@@ -430,8 +434,8 @@ describe('native WebMCP integration', () => {
     await executeTool(page, 'delete_in_webmcp-counter');
     await waitForNoTool(page, 'incrementCount_in_webmcp-counter');
     await waitForNoTool(page, 'delete_in_webmcp-counter');
-    await waitForNoTool(page, 'selectItem_in_list-item-obj_alpha');
-    await waitForNoTool(page, 'onListItemRemove_in_webmcp-counter_list-item-obj_alpha');
+    await waitForNoTool(page, 'selectItem_in_list-item-obj');
+    await waitForNoTool(page, 'onListItemRemove_in_webmcp-counter_list-item-obj');
 
     await page.close();
   });
