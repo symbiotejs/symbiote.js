@@ -262,6 +262,87 @@ describe('native WebMCP integration', () => {
     });
   }
 
+  it('passes titles, schemas, hints and cancellation to the browser', async (t) => {
+    let page = await browser.newPage();
+    t.after(() => page.close());
+    await page.goto(`${baseURL}/test/browser/fixtures/webmcp.html`);
+    let result = await page.evaluate(async () => {
+      let { PubSub } = await import('/core/PubSub.js');
+      let { Symbiote, html } = await import('/core/index.js');
+      let { ToolDescriptor, getActiveWebMCPTools } = await import('/core/webmcp.js');
+      let cancelled = false;
+      let started;
+      let running = new Promise((resolve) => {
+        started = resolve;
+      });
+      PubSub.registerCtx({
+        slow_tool: new ToolDescriptor({
+          title: 'Slow tool',
+          outputSchema: {
+            type: 'string',
+          },
+          annotations: {
+            readOnlyHint: true,
+          },
+          execute: (args, owner, event, { signal }) => new Promise((resolve) => {
+            signal.addEventListener('abort', () => {
+              cancelled = true;
+              resolve('stopped');
+            });
+            started();
+          }),
+        }),
+        plain_tool: new ToolDescriptor({
+          execute: () => 'done',
+        }),
+      }, 'NATIVE_CAPABILITIES');
+      class CapableCart extends Symbiote {
+        mcpToolMode = true;
+        empty() {}
+      }
+      CapableCart.template = html`<button toolname="empty_cart" tooltitle="Empty the cart" toolconsequential ${{ onclick: 'empty' }}>Empty</button>`;
+      CapableCart.reg('capable-cart');
+      document.body.append(document.createElement('capable-cart'));
+      let names = ['slow_tool', 'plain_tool', 'empty_cart'];
+      let confirmed = () => names.every((name) => getActiveWebMCPTools().some((tool) => tool.name === name && tool.nativeActive));
+      while (!confirmed()) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      let context = document.modelContext;
+      let tools = await context.getTools();
+      let [slow, plain, cart] = names.map((name) => tools.find((tool) => tool.name === name));
+      let controller = new AbortController();
+      let options = {
+        signal: controller.signal,
+      };
+      let call = slow.execute ? slow.execute({}, options) : context.executeTool(slow, {}, options);
+      await running;
+      controller.abort();
+      let error = await call.catch((reason) => reason.name);
+      let deadline = Date.now() + 2000;
+      while (!cancelled && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return {
+        error,
+        cancelled,
+        slow: [slow.title, slow.annotations.readOnlyHint, slow.annotations.consequentialHint],
+        plainTitle: plain.title || '',
+        cart: [cart.title, cart.annotations.readOnlyHint, cart.annotations.consequentialHint],
+        // Chrome 158 has no output schemas.
+        outputSchemas: 'outputSchema' in slow ? [slow.outputSchema?.type, cart.outputSchema?.required] : null,
+      };
+    });
+    assert.equal(result.error, 'AbortError');
+    assert.equal(result.cancelled, true);
+    assert.deepEqual(result.slow, ['Slow tool', true, false]);
+    assert.equal(result.plainTitle, '');
+    assert.deepEqual(result.cart, ['Empty the cart', false, true]);
+    if (result.outputSchemas) {
+      assert.deepEqual(result.outputSchemas, ['string', ['content']]);
+    }
+  });
+
   it('registers meaningful component, context, and item tools without overview tools', async () => {
     let page = await openFixture();
     await waitForTool(page, 'selectItem_in_list-item-obj_alpha');

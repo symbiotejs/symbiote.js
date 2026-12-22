@@ -94,6 +94,26 @@ Event: click. Control: <button> "Details". ID: details-toggle. Component: <detai
 
 Bindings sharing a handler and source component produce one tool. An explicit description takes priority when choosing its binding; metadata and invocation target always come from that same binding. Call `component.syncWebMCPTools()` after changing labels or attributes to refresh descriptions, names, and eligibility. Name collisions use the existing `-N` suffix.
 
+### Titles and hints
+
+These attributes work on the same elements as `toolname`:
+
+- `tooltitle`: a short label that browsers can show to the user
+- `toolreadonly`: the action only reads data
+- `toolconsequential`: the action has significant or irreversible results, such as a payment
+- `tooluntrusted`: the response contains text the application does not control, such as user comments
+
+```html
+<button bind="onclick: placeOrder"
+  toolname="place_order"
+  tooltitle="Place the order"
+  toolconsequential>
+  Buy
+</button>
+```
+
+The last three are boolean attributes: their presence means yes, whatever the value. They are Symbiote attributes, not part of the declarative proposal, so [browser-owned forms](#native-forms) ignore them. Hints help an agent decide, for example, when to ask the user; they do not block a call.
+
 ### Data insertion
 
 Input tools update the selected DOM control before calling its bound handler, so that handler can publish the new data through normal state bindings:
@@ -225,6 +245,46 @@ registerWebMCPTool(panel, 'export_order', new ToolDescriptor({
 
 Such a tool stays with its owner across updates and DOM moves, and takes priority over a state descriptor with the same key. `unregisterWebMCPTools(owner)` removes it together with the owner's other tools; the next synchronization restores only the tools defined by state and bindings.
 
+### Titles, results and hints
+
+```js
+new ToolDescriptor({
+  title: 'Order total',
+  description: 'Read the total of the visible order.',
+  annotations: {
+    readOnlyHint: true,
+  },
+  outputSchema: {
+    type: 'object',
+    properties: {
+      total: { type: 'number' },
+    },
+    required: ['total'],
+  },
+  execute: () => ({ total: this.$.total }),
+});
+```
+
+- `title` and `outputSchema`, like `description` and `inputSchema`, can be functions of the owner.
+- Agents may reject a result that does not match `outputSchema`. Symbiote does not check it.
+- `annotations` accepts the WebMCP hints: `readOnlyHint`, `consequentialHint`, `untrustedContentHint` and `debugging`.
+
+### Cancellation
+
+`execute(args, owner, event, { signal })` receives an `AbortSignal` that aborts when the agent cancels the call. Pass it to requests, or check it between the steps of a long operation:
+
+```js
+new ToolDescriptor({
+  description: 'Search the catalog.',
+  execute: async ({ query }, owner, event, { signal }) => {
+    let response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal });
+    return response.json();
+  },
+});
+```
+
+The signal is always present, including when the descriptor runs from a UI event. Cancelling does not undo work that is already done.
+
 ## Context Tools
 
 `ToolDescriptor` values inside named or shared `PubSub` contexts are registered once per context:
@@ -276,9 +336,11 @@ Symbiote registers tools with `window.toolManager` when the browser has it, and 
 `window.toolManager` requires an output schema for every tool:
 
 - automatic tools send the schema of their [response](#responses);
-- `ToolDescriptor` tools send a schema that accepts any result.
+- `ToolDescriptor` tools send their `outputSchema`, or one that accepts any result.
 
 It also needs `type: 'object'` at the root of `inputSchema`, which Symbiote adds when it is missing, and a serializable result, so `undefined` is passed to the browser as `null`.
+
+While an async `componentDescription` is loading, Symbiote asks agents to wait for the tools with `waitForToolsUntil()`, where the browser has it.
 
 Browsers confirm a registration asynchronously. `nativeActive` is `false` until then and stays `false` if the browser rejects the tool, for example because of an invalid or duplicate name. A rejection is reported as [W18](./dev-mode.md#w18), and the next synchronization of the owner tries again.
 
@@ -293,11 +355,11 @@ let tools = getActiveWebMCPTools();
 let result = await executeWebMCPTool('submit_order_in_webmcp-panel', { note: 'Ready' });
 ```
 
-Use a currently registered name from discovery. `executeWebMCPTool(name, input = {})` invokes the same executor used by native WebMCP, preserving its owner and automatic event-binding context. Synchronous handlers return their result directly; asynchronous handlers return a promise. See [Responses](#responses) for the format of automatic tools.
+Use a currently registered name from discovery. `executeWebMCPTool(name, input = {}, { signal })` invokes the same executor used by native WebMCP, preserving its owner and automatic event-binding context. Synchronous handlers return their result directly; asynchronous handlers return a promise. See [Responses](#responses) for the format of automatic tools.
 
-Thrown errors, rejected promises, refused calls, and unavailable tools return `{ isError: true, content: [{ type: 'text', text: '...' }] }`. Hidden or removed tools cannot be invoked. Calls already running are not cancelled when a tool is removed. Rediscover tools after interface changes; names identify current registrations, not permanent instances.
+Thrown errors, rejected promises, refused calls, and unavailable tools return `{ isError: true, content: [{ type: 'text', text: '...' }] }`. Hidden or removed tools cannot be invoked. The optional `signal` is passed to the tool; a call with an already aborted signal is refused. Calls already running are not cancelled when a tool is removed. Rediscover tools after interface changes; names identify current registrations, not permanent instances.
 
-Discovery returns metadata only. `nativeActive` indicates [browser registration](#browser-registration); a value of `false` does not prevent direct invocation.
+Discovery returns metadata only. `title`, `outputSchema` and `annotations` are present when they are set. `nativeActive` indicates [browser registration](#browser-registration); a value of `false` does not prevent direct invocation.
 
 Direct invocation is an application API and does not provide browser-mediated consent or enforce native `exposedTo` restrictions. An external transport adapter is responsible for authentication, authorization, target selection, input-schema validation, and result serialization. Symbiote supplies no MCP server or transport. Native browser registration options remain unchanged.
 

@@ -8,9 +8,9 @@ import { WEBMCP_DICT as MCP } from './webmcp-dictionary.js';
 import {
   attachParentBindings, detachParentBindings, eventBindings, isToolDescriptor, parentBindingTargets, webMCPBindings,
 } from './webmcp-bindings.js';
-import { controlBlocker, controlLabel, formBlocker, textAttribute } from './webmcp-controls.js';
+import { controlBlocker, controlLabel, formBlocker, hintAttributes, textAttribute } from './webmcp-controls.js';
 import { errorResponse, handlerResponse, RESPONSE_SCHEMA, toolEvent, unavailableTool } from './webmcp-invocation.js';
-import { hasNativeFormTools, hasNativeTools, registerNativeTool } from './webmcp-native.js';
+import { hasNativeFormTools, hasNativeTools, holdNativeTools, registerNativeTool } from './webmcp-native.js';
 
 /**
  * @typedef {Object} WebMCPToolResultText
@@ -25,11 +25,20 @@ import { hasNativeFormTools, hasNativeTools, registerNativeTool } from './webmcp
  */
 
 /**
+ * @typedef {Object} ToolCallOptions
+ * @property {AbortSignal} signal Aborts when the call is cancelled.
+ */
+
+/** @typedef {(args: any, owner: any, event: Event | undefined, options: ToolCallOptions) => any} ToolExecute */
+
+/**
  * @typedef {Object} ToolDescriptorOptions
  * @property {string} [name]
+ * @property {string | ((owner?: any) => string)} [title] Short label for browser interfaces.
  * @property {string | ((owner?: any) => string)} [description]
  * @property {Object | ((owner?: any) => Object)} [inputSchema]
- * @property {(args?: Object, owner?: any, event?: Event) => any} [execute]
+ * @property {Object | ((owner?: any) => Object)} [outputSchema]
+ * @property {ToolExecute} [execute]
  * @property {(owner?: any) => boolean} [when]
  * @property {string[]} [deps]
  * @property {string[]} [exposedTo]
@@ -44,8 +53,11 @@ import { hasNativeFormTools, hasNativeTools, registerNativeTool } from './webmcp
  * @property {'component' | 'context'} ownerType
  * @property {string} ownerName
  * @property {string} componentDescription
+ * @property {string} [title]
  * @property {string} description
  * @property {Object} inputSchema
+ * @property {Object} [outputSchema]
+ * @property {Object} [annotations]
  * @property {boolean} active
  * @property {boolean} nativeActive
  */
@@ -53,7 +65,7 @@ import { hasNativeFormTools, hasNativeTools, registerNativeTool } from './webmcp
 const REGISTRY_UID = Symbol.for('symbiote.webmcp.registry');
 let ownerIdCount = 0;
 
-/** @type {WeakMap<object, (input: Object) => any>} */
+/** @type {WeakMap<object, (input: Object, options?: Partial<ToolCallOptions>) => any>} */
 let toolExecutors = new WeakMap();
 
 /** @type {WeakMap<object, Array<{remove: Function}>>} */
@@ -83,13 +95,16 @@ function emptySchema() {
   };
 }
 
-function executeEntry(entry, input, name = entry?.name) {
+function executeEntry(entry, input, options, name = entry?.name) {
   let executor = entry && toolExecutors.get(entry);
   if (!entry?.active || !executor) {
     return unavailableTool(name);
   }
+  if (options?.signal?.aborted) {
+    return errorResponse(options.signal.reason);
+  }
   try {
-    let result = executor(input || {});
+    let result = executor(input || {}, options);
     return result?.then ? Promise.resolve(result).catch(errorResponse) : result;
   } catch (error) {
     return errorResponse(error);
@@ -254,8 +269,9 @@ function setDiagnostic(key, value) {
   diagnostics.add(key, value, true);
 }
 
+/** Optional fields are present only when the author has set them. */
 function serializeEntry(entry) {
-  return {
+  let fields = {
     name: entry.name,
     key: entry.key,
     ownerId: entry.ownerId,
@@ -267,28 +283,27 @@ function serializeEntry(entry) {
     active: entry.active,
     nativeActive: entry.nativeActive,
   };
-}
-
-function readDescription(descriptor, owner) {
-  try {
-    return typeof descriptor.description === 'function'
-      ? descriptor.description.call(owner, owner)
-      : descriptor.description;
-  } catch (e) {
-    setDiagnostic('lastError', e);
-    return `WebMCP tool for ${ownerName(owner)}.`;
+  for (let key of ['title', 'outputSchema', 'annotations']) {
+    if (entry[key] !== undefined) {
+      fields[key] = entry[key];
+    }
   }
+  return fields;
 }
 
-function readInputSchema(descriptor, owner) {
+/**
+ * @param {ToolDescriptor} descriptor
+ * @param {'title' | 'description' | 'inputSchema' | 'outputSchema'} key
+ * @param {any} owner
+ * @param {any} [errorValue] Used when the author's function throws.
+ */
+function readOption(descriptor, key, owner, errorValue) {
+  let option = descriptor[key];
   try {
-    let schema = typeof descriptor.inputSchema === 'function'
-      ? descriptor.inputSchema.call(owner, owner)
-      : descriptor.inputSchema;
-    return schema || emptySchema();
+    return typeof option === 'function' ? option.call(owner, owner) : option;
   } catch (e) {
     setDiagnostic('lastError', e);
-    return emptySchema();
+    return errorValue;
   }
 }
 
@@ -329,16 +344,17 @@ function unregisterToolName(publicName) {
   tools.delete(publicName);
 }
 
-function exposeNatively(entry, { descriptor, outputSchema }) {
+function exposeNatively(entry, exposedTo) {
   setDiagnostic('apiAvailable', hasNativeTools());
   registerNativeTool(entry, {
     name: entry.name,
+    title: entry.title,
     description: entry.description,
     inputSchema: entry.inputSchema,
-    outputSchema,
-    annotations: descriptor.annotations,
-    exposedTo: descriptor.exposedTo,
-    execute: (input = {}) => executeEntry(entry, input),
+    outputSchema: entry.outputSchema,
+    annotations: entry.annotations,
+    exposedTo,
+    execute: (input, options) => executeEntry(entry, input, options),
   }, (error) => {
     if (error) {
       setDiagnostic('lastError', error);
@@ -349,13 +365,11 @@ function exposeNatively(entry, { descriptor, outputSchema }) {
 }
 
 /** @returns {string | null} Null when the metadata cannot be compared. */
-function metadataSignature(description, inputSchema, descriptor) {
+function metadataSignature(metadata, exposedTo) {
   try {
     return JSON.stringify([
-      description,
-      inputSchema,
-      descriptor.annotations,
-      descriptor.exposedTo,
+      metadata,
+      exposedTo,
     ]);
   } catch (e) {
     return null;
@@ -363,8 +377,15 @@ function metadataSignature(description, inputSchema, descriptor) {
 }
 
 function createEntry(owner, item, publicName, componentDescription) {
-  let description = withComponentDescription(readDescription(item.descriptor, owner), componentDescription);
-  let inputSchema = readInputSchema(item.descriptor, owner);
+  let { descriptor } = item;
+  let description = readOption(descriptor, 'description', owner, `WebMCP tool for ${ownerName(owner)}.`);
+  let metadata = {
+    title: readOption(descriptor, 'title', owner) || undefined,
+    description: withComponentDescription(description, componentDescription),
+    inputSchema: readOption(descriptor, 'inputSchema', owner) || emptySchema(),
+    outputSchema: readOption(descriptor, 'outputSchema', owner) || undefined,
+    annotations: descriptor.annotations,
+  };
   return {
     name: publicName,
     baseName: item.baseName,
@@ -373,9 +394,8 @@ function createEntry(owner, item, publicName, componentDescription) {
     ownerType: ownerType(owner),
     ownerName: ownerName(owner),
     componentDescription,
-    description,
-    inputSchema,
-    signature: metadataSignature(description, inputSchema, item.descriptor),
+    ...metadata,
+    signature: metadataSignature(metadata, descriptor.exposedTo),
     active: false,
     nativeActive: false,
     controller: null,
@@ -394,11 +414,11 @@ function readOwnerEntry(owner) {
 }
 
 function bindExecutor(entry, owner, item) {
-  toolExecutors.set(entry, (input) => {
+  toolExecutors.set(entry, (input, options) => {
     if ((isElementOwner(owner) && !owner.isConnected) || !shouldRegister(item.descriptor, owner, entry.name)) {
       return unavailableTool(entry.name);
     }
-    return item.executor(input);
+    return item.descriptor.execute(input, owner, undefined, options);
   });
 }
 
@@ -425,7 +445,7 @@ function registerTool(owner, item, componentDescription) {
   bindExecutor(entry, owner, item);
   if (!unchanged) {
     // Before the registry update: its subscribers can already remove the tool.
-    exposeNatively(entry, item);
+    exposeNatively(entry, item.descriptor.exposedTo);
     ownerEntry.toolsByKey[item.key] = publicName;
     webMCPRegistry.store.owners.add(ownerEntry.ownerId, ownerEntry, true);
     tools.add(publicName, entry, true);
@@ -441,9 +461,6 @@ function createExplicitDesired(owner, key, descriptor) {
     key,
     baseName: descriptor.name || defaultName,
     descriptor,
-    executor(input) {
-      return descriptor.execute(input || {}, owner);
-    },
   };
 }
 
@@ -567,7 +584,14 @@ function autoMetadata(owner, binding) {
     // Bindings that share a handler share a tool; an operable control represents it first.
     priority -= 10;
   }
-  return { name, description, priority, ...input };
+  return {
+    name,
+    title: textAttribute(el, MCP.TOOL_TITLE_ATTR),
+    description,
+    annotations: hintAttributes(el),
+    priority,
+    ...input,
+  };
 }
 
 function createAutoDesired(owner, key, eventBinding, metadata) {
@@ -579,17 +603,20 @@ function createAutoDesired(owner, key, eventBinding, metadata) {
   let sourceDescription = sourceName ? ` Source binding: <${sourceName}>.` : '';
   let descriptor = new ToolDescriptor({
     name: publicName,
+    title: metadata.title,
     description: `${metadata.description}${sourceDescription}`,
     inputSchema: metadata.inputSchema,
+    outputSchema: RESPONSE_SCHEMA,
+    annotations: metadata.annotations,
     when: () => autoBindingAvailable(owner, eventBinding),
-    execute: (input) => {
+    execute: (input, _owner, _event, options) => {
       let blocker = invocationBlocker(owner, eventBinding);
       if (blocker) {
         throw new Error(`The action cannot run: ${blocker}.`);
       }
       let handler = owner.$?.[key];
       if (isToolDescriptor(handler)) {
-        return handler.execute({}, owner);
+        return handler.execute({}, owner, undefined, options);
       }
       if (typeof handler !== 'function') {
         throw new Error(`Handler "${key}" is not available on <${tagName}>.`);
@@ -606,10 +633,6 @@ function createAutoDesired(owner, key, eventBinding, metadata) {
     baseName: publicName,
     priority: metadata.priority,
     descriptor,
-    outputSchema: RESPONSE_SCHEMA,
-    executor(input) {
-      return descriptor.execute(input || {}, owner);
-    },
   };
 }
 
@@ -721,15 +744,17 @@ function scheduleOwnerSync(owner) {
 }
 
 export class ToolDescriptor {
-  /** @type {((args?: Object, owner?: any, event?: Event) => any) | undefined} */
+  /** @type {ToolExecute | undefined} */
   #fn;
 
   /** @param {ToolDescriptorOptions} options */
   constructor(options = {}) {
     this[MCP.TOOL_DESCRIPTOR_MARKER] = true;
     this.name = options.name;
+    this.title = options.title;
     this.description = options.description || 'Symbiote WebMCP tool.';
     this.inputSchema = options.inputSchema || emptySchema();
+    this.outputSchema = options.outputSchema;
     this.#fn = options.execute;
     this.when = options.when;
     this.deps = options.deps || [];
@@ -741,13 +766,16 @@ export class ToolDescriptor {
    * @param {Object} [args]
    * @param {any} [owner]
    * @param {Event} [event]
+   * @param {Partial<ToolCallOptions>} [options]
    * @returns {any}
    */
-  execute(args = {}, owner, event) {
+  execute(args = {}, owner, event, { signal = new AbortController().signal } = {}) {
     if (typeof this.#fn !== 'function') {
       throw new Error('ToolDescriptor requires an execute function.');
     }
-    return this.#fn.call(owner, args || {}, owner, event);
+    return this.#fn.call(owner, args || {}, owner, event, {
+      signal,
+    });
   }
 }
 
@@ -785,12 +813,17 @@ export function registerWebMCPTool(owner, key, descriptor) {
       : createEntry(owner, item, item.baseName, componentDescription);
   };
   let description = componentDescriptionOf(owner);
-  return typeof description === 'string' ? register(description) : description.then(register);
+  if (typeof description === 'string') {
+    return register(description);
+  }
+  let registered = description.then(register);
+  holdNativeTools(registered);
+  return registered;
 }
 
 /**
  * Removes tools that are gone, hidden or renamed, and points the others at their current controls.
- * @returns {Array<{key: string, baseName: string, descriptor: ToolDescriptor, executor: Function}>} Tools to register.
+ * @returns {Array<{key: string, baseName: string, descriptor: ToolDescriptor}>} Tools to register.
  */
 function releaseOutdatedTools(owner, desired) {
   let visible = desired.filter((item) => shouldRegister(item.descriptor, owner, item.baseName));
@@ -841,11 +874,14 @@ function syncOwners(owners, refreshDescription = false) {
       });
       continue;
     }
-    description.then((text) => {
+    let registered = description.then((text) => {
       if (isCurrentOwnerVersion(owner, version)) {
         releaseOutdatedTools(owner, desired).forEach((item) => registerTool(owner, item, text));
       }
     }).catch((e) => setDiagnostic('lastError', e));
+    if (visible.length) {
+      holdNativeTools(registered);
+    }
   }
   for (let { owner, visible, description } of ready) {
     visible.forEach((item) => registerTool(owner, item, description));
@@ -895,11 +931,12 @@ export function getActiveWebMCPTools() {
  * Input validation and transport authorization belong to the caller.
  * @param {string} name
  * @param {Object} [input]
+ * @param {Partial<ToolCallOptions>} [options]
  * @returns {any | Promise<any>}
  */
-export function executeWebMCPTool(name, input = {}) {
+export function executeWebMCPTool(name, input = {}, options = {}) {
   let tools = webMCPRegistry.store.tools;
-  return executeEntry(tools.has(name) ? tools.read(name) : undefined, input, name);
+  return executeEntry(tools.has(name) ? tools.read(name) : undefined, input, options, name);
 }
 
 /** @param {typeof Symbiote} [SymbioteClass] */

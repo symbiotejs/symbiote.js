@@ -1,12 +1,13 @@
 /**
  * @typedef {Object} NativeTool
  * @property {string} name
+ * @property {string} [title]
  * @property {string} description
  * @property {any} inputSchema
  * @property {Object} [outputSchema]
  * @property {Object} [annotations]
  * @property {string[]} [exposedTo]
- * @property {(input?: Object) => any} execute
+ * @property {(input?: Object, options?: {signal?: AbortSignal}) => any} execute
  */
 
 /** Browsers require an output schema; an empty one accepts any result. */
@@ -16,14 +17,15 @@ const ANY_OUTPUT = {};
  * Tool format of `window.toolManager`.
  * @param {NativeTool} tool
  */
-function currentFormat({ name, description, inputSchema, outputSchema = ANY_OUTPUT, annotations, execute }) {
+function currentFormat({ name, title, description, inputSchema, outputSchema = ANY_OUTPUT, annotations, execute }) {
   return {
     name,
-    async execute(input) {
+    async execute(input, options) {
       // The result must be serializable, so `undefined` would turn a finished call into a failed one.
-      return await execute(input) ?? null;
+      return await execute(input, options) ?? null;
     },
     naturalLanguageProperties: {
+      title,
       description,
       // Chrome rejects a schema without the root type.
       inputSchema: inputSchema.type ? inputSchema : {
@@ -31,9 +33,7 @@ function currentFormat({ name, description, inputSchema, outputSchema = ANY_OUTP
         ...inputSchema,
       },
       outputSchema,
-      ...(annotations && {
-        annotations,
-      }),
+      annotations,
     },
   };
 }
@@ -42,15 +42,15 @@ function currentFormat({ name, description, inputSchema, outputSchema = ANY_OUTP
  * Tool format of `modelContext`, which browsers shipped before `toolManager`.
  * @param {NativeTool} tool
  */
-function legacyFormat({ name, description, inputSchema, annotations, execute }) {
+function legacyFormat({ name, title, description, inputSchema, outputSchema, annotations, execute }) {
   return {
     name,
+    title,
     description,
     inputSchema,
+    outputSchema,
+    annotations,
     execute,
-    ...(annotations && {
-      annotations,
-    }),
   };
 }
 
@@ -74,6 +74,18 @@ function nativeApi(scope) {
 
 export function hasNativeTools() {
   return !!nativeApi(globalThis);
+}
+
+/**
+ * Asks agents to wait before they read the tools of the page.
+ * @param {Promise<any>} promise Settles when the tools are registered.
+ */
+export function holdNativeTools(promise) {
+  try {
+    nativeApi(globalThis)?.target.waitForToolsUntil?.(promise);
+  } catch (error) {
+    // Thrown where the page cannot expose tools at all; registration reports that.
+  }
 }
 
 /**
