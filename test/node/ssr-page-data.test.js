@@ -139,6 +139,38 @@ describe('SSR page data', () => {
       assert.equal(SSR.renderToString('v-note'), '<u>Note</u>');
     });
 
+    it('should reuse item classes of inline list templates, but not within a page', async () => {
+      for (let [tag, item] of Object.entries({
+        'inline-list': '<b bind="textContent: name"></b>',
+        'other-list': '<i bind="textContent: name"></i>',
+      })) {
+        define(tag, `<ul itemize="rows"><template>${item}</template></ul>`, class extends Symbiote {
+          init$ = {
+            rows: [
+              {
+                name: 'One',
+              },
+              {
+                name: 'Two',
+              },
+            ],
+          };
+        });
+      }
+      let page = '<inline-list></inline-list><inline-list></inline-list>';
+      let html = await SSR.processHtml(page);
+      let tags = [...html.matchAll(/<(sym-[^ ]+)/g)].map((match) => match[1]);
+      assert.equal(tags.length, 4);
+      assert.equal(tags[0], tags[1]);
+      assert.equal(tags[2], tags[3]);
+      assert.notEqual(tags[0], tags[2]);
+      // The same tags mean that no new classes were registered:
+      assert.equal(await SSR.processHtml(page), html);
+
+      let other = await SSR.processHtml('<other-list></other-list>');
+      assert.ok(!other.includes(tags[0]) && !other.includes(tags[2]), other);
+    });
+
     it('should not bring a context back with a late write', async () => {
       let written;
       define('late-visitor', '<b bind="textContent: *visitor"></b>', class extends Symbiote {

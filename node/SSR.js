@@ -22,6 +22,7 @@
 
 import { PubSub } from '../core/PubSub.js';
 import { extensions } from '../core/extensions.js';
+import { ItemClassPool } from './ItemClassPool.js';
 import { collectAuthoredText, resolveAuthoredText } from './authoredText.js';
 import { fixParser } from './parserFixes.js';
 import { serialize } from './serialize.js';
@@ -32,6 +33,7 @@ export class SSR {
   static #win = null;
   /** @type {Set<any> | null} Components created by the current render */
   static #owners = null;
+  static #itemClasses = new ItemClassPool();
 
   /**
    * Initialize the SSR environment using linkedom.
@@ -129,10 +131,13 @@ export class SSR {
     globalThis.NodeFilter = nodeFilter;
     globalThis.MutationObserver = mutationObserver;
 
+    // Classes belong to the element registry of one environment:
+    SSR.#itemClasses = new ItemClassPool();
     extensions.set('ssr', {
       beforeInit: (owner) => {
         SSR.#owners?.add(owner);
       },
+      itemClass: (...args) => SSR.#owners && SSR.#itemClasses.take(...args),
     });
 
     return { document, window };
@@ -181,6 +186,7 @@ export class SSR {
       SSR.#owners = null;
       getNewNodes().forEach((node) => node.remove());
       [...owners].reverse().forEach((owner) => owner.destroy());
+      SSR.#itemClasses.release();
       for (let name of PubSub.globalStore.keys()) {
         if (!contexts.has(name)) {
           PubSub.deleteCtx(name);

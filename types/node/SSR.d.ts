@@ -19,4 +19,5 @@ export class SSR {
     }): AsyncGenerator<string>;
 }
 export default SSR;
+import { ItemClassPool } from './ItemClassPool.js';
 //# sourceMappingURL=SSR.d.ts.map
