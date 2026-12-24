@@ -20,6 +20,9 @@
  * ```
  */
 
+/** Elements whose text is code: browsers do not decode entities in it */
+const RAW_TEXT_TAGS = new Set(['script', 'style']);
+
 /**
  * Extract CSS text from a stylesheet (works with both CSSStyleSheet and SSR polyfill).
  * @param {CSSStyleSheet | {cssText: string}} sheet
@@ -66,6 +69,15 @@ function escapeHtml(text) {
 }
 
 /**
+ * Escape a value for an attribute in double quotes.
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeAttr(value) {
+  return escapeHtml(value).replace(/"/g, '&quot;');
+}
+
+/**
  * Resolve {{prop}} text node tokens by reading values from the closest custom element.
  * @param {string} text
  * @param {Node} node
@@ -92,6 +104,24 @@ function resolveTextTokens(text, node) {
     }
     return val !== undefined && val !== null ? String(val) : '';
   });
+}
+
+/**
+ * Serialize a text node to HTML.
+ * @param {Node} node
+ * @returns {string}
+ */
+function serializeText(node) {
+  let text = node.textContent || '';
+  let parentTag = node.parentElement?.localName || '';
+  let isRawText = RAW_TEXT_TAGS.has(parentTag);
+  let result = isRawText ? text : escapeHtml(text);
+  if (!isInsidePreformatted(node)) {
+    result = resolveTextTokens(result, node);
+  }
+  if (!isRawText) return result;
+  // A bound value must not close the element. `<\/` means the same in JS, JSON and CSS strings:
+  return result.replace(new RegExp(`</(?=${parentTag})`, 'gi'), '<\\/');
 }
 
 /**
@@ -156,7 +186,7 @@ function serializeAttrs(el) {
   let str = '';
   if (el.attributes) {
     for (let attr of el.attributes) {
-      str += ` ${attr.name}="${attr.value}"`;
+      str += ` ${attr.name}="${escapeAttr(attr.value)}"`;
     }
   }
   return str;
@@ -187,8 +217,7 @@ function serializeNode(node, emittedStyles, nonce) {
   }
   // Text node:
   if (node.nodeType === 3) {
-    if (preformatted) return escapeHtml(node.textContent || '');
-    return resolveTextTokens(escapeHtml(node.textContent || ''), node);
+    return serializeText(node);
   }
   // Comment:
   if (node.nodeType === 8) {
@@ -280,11 +309,7 @@ async function* streamNode(node, emittedStyles, nonce) {
     return;
   }
   if (node.nodeType === 3) {
-    if (preformatted) {
-      yield escapeHtml(node.textContent || '');
-    } else {
-      yield resolveTextTokens(escapeHtml(node.textContent || ''), node);
-    }
+    yield serializeText(node);
     return;
   }
   if (node.nodeType === 8) {

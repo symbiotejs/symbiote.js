@@ -150,6 +150,10 @@ Shadow components produce Declarative Shadow DOM markup with styles inlined:
 > [!IMPORTANT]
 > **SSR rendering is synchronous.** Async subscription callbacks (e.g. with `await import(...)`) will not affect SSR output — the HTML is serialized before the callback resolves. Any state that must appear in SSR output should be initialized synchronously via class properties or `init$`.
 
+## Escaping
+
+Text and attribute values are escaped in the output, so bound data stays data after the browser parses the page. The content of `script` and `style` elements is written as is, because browsers do not decode entities in it. Do not put untrusted text there, see [Security](./security.md).
+
 ## Client-side hydration
 
 Use `isoMode = true` to make components work in both SSR and client-only scenarios. It detects children automatically: hydrates pre-rendered content when it exists, renders from template otherwise. No conditional logic needed:
