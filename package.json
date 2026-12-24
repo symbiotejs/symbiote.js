@@ -229,6 +229,18 @@
     "./node/SSR.js": {
       "types": "./types/node/SSR.d.ts",
       "default": "./node/SSR.js"
+    },
+    "./node/authoredText.js": {
+      "types": "./types/node/authoredText.d.ts",
+      "default": "./node/authoredText.js"
+    },
+    "./node/parserFixes.js": {
+      "types": "./types/node/parserFixes.d.ts",
+      "default": "./node/parserFixes.js"
+    },
+    "./node/serialize.js": {
+      "types": "./types/node/serialize.d.ts",
+      "default": "./node/serialize.js"
     }
   },
   "publishConfig": {

@@ -443,26 +443,17 @@ Use the native [SSR API](../docs/ssr.md) after initializing its DOM environment,
 
 For templated owners and collections, select the native `ssrMode` flag on the client through a binding, for example `bind="ssrMode: APP/hydrate"` with `"hydrate": true` in the context's inline JSON. The server ignores this flag while rendering. Prefer explicit `textContent` bindings to text tokens for nodes that must react after hydration. Reuse the same templates and initial records on both sides; hydration retains the existing nodes and attaches item actions.
 
-Each rendering request must release its context owners before tearing down the DOM environment:
+Contexts and components of a page are removed after each render, so one initialized environment can serve many requests:
 
 ```js
 import { SSR } from '@symbiotejs/symbiote/node';
 
 await SSR.init();
-let { BaseClass } = await import('@symbiotejs/symbiote/html-app');
-let html;
-try {
-  html = await SSR.processHtml(markup, {
-    nonce: responseNonce,
-  });
-} finally {
-  let owners = [...document.querySelectorAll('*')].filter((element) => element instanceof BaseClass);
-  document.body.replaceChildren();
-  for (let owner of owners.reverse()) {
-    owner.destroy();
-  }
-  SSR.destroy();
-}
+await import('@symbiotejs/symbiote/html-app');
+
+let html = await SSR.processHtml(markup, {
+  nonce: responseNonce,
+});
 ```
 
 Use the native SSR lifecycle serially within a process; it owns global DOM state. Remote-data SSR, independently nested routers and arbitrary fragment hydration are outside this contract. `sym-import` renders its authored fallback on the server and fetches its content in the browser.

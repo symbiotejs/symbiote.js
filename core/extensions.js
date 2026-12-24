@@ -2,6 +2,7 @@
  * Optional integrations register hooks without importing their implementation
  * into the core binding, component, or context modules.
  * @typedef {Object} Extension
+ * @property {(owner: any) => void} [beforeInit]
  * @property {(owner: any) => void} [beforeRender]
  * @property {(owner: any) => void} [syncOwner]
  * @property {(owner: any) => void} [disconnectOwner]

@@ -129,7 +129,8 @@ function getTextNodesWithTokens(el) {
   let result = [];
   let acceptNode = (txt) => {
     if (!isOwnNode(txt, el)) return NodeFilter.FILTER_REJECT;
-    return !txt.parentElement?.hasAttribute(DICT.TEXT_NODE_SKIP_ATTR)
+    // Text directly in a hydrated shadow root is marked on its host:
+    return !(txt.parentElement || txt.parentNode.host)?.hasAttribute(DICT.TEXT_NODE_SKIP_ATTR)
       && txt.textContent.includes(DICT.TEXT_NODE_OPEN_TOKEN)
       && txt.textContent.includes(DICT.TEXT_NODE_CLOSE_TOKEN)
       ? NodeFilter.FILTER_ACCEPT
@@ -193,4 +194,5 @@ const txtNodesProcessor = function (fr, fnCtx) {
   });
 };
 
-export default [itemizeProcessor, refProcessor, domBindProcessor, txtNodesProcessor];
+// Text tokens go before bindings, so {{braces}} in bound data are never read as tokens:
+export default [itemizeProcessor, refProcessor, txtNodesProcessor, domBindProcessor];

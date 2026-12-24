@@ -25,11 +25,6 @@ try {
     assert.ok(!result.includes('__htmlAppAction'));
     assert.equal(BaseClass.mcpToolMode, false);
     first ??= result;
-    let owners = [...document.querySelectorAll('*')].filter((element) => element instanceof BaseClass);
-    document.body.replaceChildren();
-    for (let owner of owners.reverse()) {
-      owner.destroy();
-    }
     assert.equal(PubSub.getCtx('APP', false), null);
   }
   assert.equal(calls, 0);

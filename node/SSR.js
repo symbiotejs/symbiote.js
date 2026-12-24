@@ -20,307 +20,18 @@
  * ```
  */
 
-/** Elements whose text is code: browsers do not decode entities in it */
-const RAW_TEXT_TAGS = new Set(['script', 'style']);
-
-/**
- * Extract CSS text from a stylesheet (works with both CSSStyleSheet and SSR polyfill).
- * @param {CSSStyleSheet | {cssText: string}} sheet
- * @returns {string}
- */
-function extractCSS(sheet) {
-  if ('cssText' in sheet && typeof sheet.cssText === 'string') {
-    return sheet.cssText;
-  }
-  let text = '';
-  try {
-    // @ts-ignore
-    for (let rule of sheet.cssRules) {
-      text += rule.cssText + '\n';
-    }
-  } catch {
-    // Security restrictions on some stylesheets
-  }
-  return text;
-}
-
-/**
- * Check if a node is inside a <pre> or <code> ancestor.
- * @param {Node} node
- * @returns {boolean}
- */
-function isInsidePreformatted(node) {
-  let el = node.parentElement;
-  while (el) {
-    let tag = el.localName;
-    if (tag === 'pre' || tag === 'code') return true;
-    el = el.parentElement;
-  }
-  return false;
-}
-
-/**
- * Escape HTML special characters in text content.
- * @param {string} text
- * @returns {string}
- */
-function escapeHtml(text) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-/**
- * Escape a value for an attribute in double quotes.
- * @param {string} value
- * @returns {string}
- */
-function escapeAttr(value) {
-  return escapeHtml(value).replace(/"/g, '&quot;');
-}
-
-/**
- * Resolve {{prop}} text node tokens by reading values from the closest custom element.
- * @param {string} text
- * @param {Node} node
- * @returns {string}
- */
-function resolveTextTokens(text, node) {
-  if (!text.includes('{{')) return text;
-  // Find closest parent custom element:
-  let el = node.parentElement;
-  while (el && !el.localName?.includes('-')) {
-    el = el.parentElement;
-  }
-  if (!el || !/** @type {any} */ (el).localCtx) return text;
-  let ctx = /** @type {any} */ (el).localCtx;
-  return text.replace(/\{\{([^}]+)\}\}/g, (match, prop) => {
-    let val = ctx.has(prop) ? ctx.read(prop) : undefined;
-    // Fallback to own class properties (mirrors initPropFallback logic):
-    if (val === undefined || val === null) {
-      if (Object.hasOwn(el, prop) && el[prop] !== undefined) {
-        val = el[prop];
-      } else if (typeof el[prop] === 'function') {
-        val = el[prop]();
-      }
-    }
-    return val !== undefined && val !== null ? String(val) : '';
-  });
-}
-
-/**
- * Serialize a text node to HTML.
- * @param {Node} node
- * @returns {string}
- */
-function serializeText(node) {
-  let text = node.textContent || '';
-  let parentTag = node.parentElement?.localName || '';
-  let isRawText = RAW_TEXT_TAGS.has(parentTag);
-  let result = isRawText ? text : escapeHtml(text);
-  if (!isInsidePreformatted(node)) {
-    result = resolveTextTokens(result, node);
-  }
-  if (!isRawText) return result;
-  // A bound value must not close the element. `<\/` means the same in JS, JSON and CSS strings:
-  return result.replace(new RegExp(`</(?=${parentTag})`, 'gi'), '<\\/');
-}
-
-/**
- * Serialize a custom element to HTML with DSD and rootStyles support.
- * @param {HTMLElement} el
- * @param {Set<Function>} emittedStyles - track which constructors already emitted rootStyles
- * @param {string} [nonce] - CSP nonce for inline style tags
- * @returns {string}
- */
-function serializeElement(el, emittedStyles, nonce) {
-  let tagName = el.localName;
-  let attrsStr = serializeAttrs(el);
-  let ctor = /** @type {any} */ (el).constructor;
-
-  let innerContent = '';
-  let nonceAttr = nonce ? ` nonce="${nonce}"` : '';
-
-  // Light DOM rootStyles — inject <style> (once per constructor):
-  if (ctor.rootStyleSheets && !emittedStyles.has(ctor)) {
-    emittedStyles.add(ctor);
-    for (let sheet of ctor.rootStyleSheets) {
-      let cssText = extractCSS(sheet);
-      if (cssText) {
-        innerContent += `<style${nonceAttr}>${cssText}</style>`;
-      }
-    }
-  }
-
-  // Declarative Shadow DOM:
-  if (el.shadowRoot) {
-    let shadowHTML = '';
-    // New scope — each shadow root is a separate styling root:
-    let shadowEmitted = new Set();
-    if (ctor.shadowStyleSheets) {
-      for (let sheet of ctor.shadowStyleSheets) {
-        let cssText = extractCSS(sheet);
-        if (cssText) {
-          shadowHTML += `<style${nonceAttr}>${cssText}</style>`;
-        }
-      }
-    }
-    for (let child of el.shadowRoot.childNodes) {
-      shadowHTML += serializeNode(child, shadowEmitted, nonce);
-    }
-    innerContent += `<template shadowrootmode="open">${shadowHTML}</template>`;
-  }
-
-  // Light DOM content:
-  for (let child of el.childNodes) {
-    innerContent += serializeNode(child, emittedStyles, nonce);
-  }
-
-  return `<${tagName}${attrsStr}>${innerContent}</${tagName}>`;
-}
-
-/**
- * Serialize attributes of an element.
- * @param {HTMLElement} el
- * @returns {string}
- */
-function serializeAttrs(el) {
-  let str = '';
-  if (el.attributes) {
-    for (let attr of el.attributes) {
-      str += ` ${attr.name}="${escapeAttr(attr.value)}"`;
-    }
-  }
-  return str;
-}
-
-/**
- * Serialize a DOM node to HTML string.
- * @param {Node} node
- * @param {Set<Function>} emittedStyles
- * @param {string} [nonce] - CSP nonce for inline style tags
- * @returns {string}
- */
-function serializeNode(node, emittedStyles, nonce) {
-  let preformatted = isInsidePreformatted(node);
-  // Custom element — recurse (skip inside pre/code):
-  if (!preformatted && node.nodeType === 1 && /** @type {Element} */ (node).localName?.includes('-')) {
-    return serializeElement(/** @type {HTMLElement} */ (node), emittedStyles, nonce);
-  }
-  // Regular element:
-  if (node.nodeType === 1) {
-    let el = /** @type {HTMLElement} */ (node);
-    let attrsStr = serializeAttrs(el);
-    let childHTML = '';
-    for (let child of el.childNodes) {
-      childHTML += serializeNode(child, emittedStyles, nonce);
-    }
-    return `<${el.localName}${attrsStr}>${childHTML}</${el.localName}>`;
-  }
-  // Text node:
-  if (node.nodeType === 3) {
-    return serializeText(node);
-  }
-  // Comment:
-  if (node.nodeType === 8) {
-    return `<!--${node.textContent}-->`;
-  }
-  return '';
-}
-
-/**
- * Stream-serialize an element, yielding chunks.
- * @param {HTMLElement} el
- * @param {Set<Function>} emittedStyles
- * @param {string} [nonce] - CSP nonce for inline style tags
- * @returns {AsyncGenerator<string>}
- */
-async function* streamElement(el, emittedStyles, nonce) {
-  let tagName = el.localName;
-  let attrsStr = serializeAttrs(el);
-  let ctor = /** @type {any} */ (el).constructor;
-
-  let nonceAttr = nonce ? ` nonce="${nonce}"` : '';
-
-  yield `<${tagName}${attrsStr}>`;
-
-  // Light DOM rootStyles (once per constructor):
-  if (ctor.rootStyleSheets && !emittedStyles.has(ctor)) {
-    emittedStyles.add(ctor);
-    for (let sheet of ctor.rootStyleSheets) {
-      let cssText = extractCSS(sheet);
-      if (cssText) {
-        yield `<style${nonceAttr}>${cssText}</style>`;
-      }
-    }
-  }
-
-  // Declarative Shadow DOM:
-  if (el.shadowRoot) {
-    yield '<template shadowrootmode="open">';
-    // New scope — each shadow root is a separate styling root:
-    let shadowEmitted = new Set();
-    if (ctor.shadowStyleSheets) {
-      for (let sheet of ctor.shadowStyleSheets) {
-        let cssText = extractCSS(sheet);
-        if (cssText) {
-          yield `<style${nonceAttr}>${cssText}</style>`;
-        }
-      }
-    }
-    for (let child of el.shadowRoot.childNodes) {
-      yield* streamNode(child, shadowEmitted, nonce);
-    }
-    yield '</template>';
-  }
-
-  // Light DOM content:
-  for (let child of el.childNodes) {
-    yield* streamNode(child, emittedStyles, nonce);
-  }
-
-  yield `</${tagName}>`;
-}
-
-/**
- * Stream-serialize a DOM node.
- * @param {Node} node
- * @param {Set<Function>} emittedStyles
- * @param {string} [nonce] - CSP nonce for inline style tags
- * @returns {AsyncGenerator<string>}
- */
-async function* streamNode(node, emittedStyles, nonce) {
-  let preformatted = isInsidePreformatted(node);
-  // Custom element — stream (skip inside pre/code):
-  if (!preformatted && node.nodeType === 1 && /** @type {Element} */ (node).localName?.includes('-')) {
-    yield* streamElement(/** @type {HTMLElement} */ (node), emittedStyles, nonce);
-    return;
-  }
-  if (node.nodeType === 1) {
-    let el = /** @type {HTMLElement} */ (node);
-    let attrsStr = serializeAttrs(el);
-    if (el.childNodes.length) {
-      yield `<${el.localName}${attrsStr}>`;
-      for (let child of el.childNodes) {
-        yield* streamNode(child, emittedStyles, nonce);
-      }
-      yield `</${el.localName}>`;
-    } else {
-      yield `<${el.localName}${attrsStr}>${el.innerHTML}</${el.localName}>`;
-    }
-    return;
-  }
-  if (node.nodeType === 3) {
-    yield serializeText(node);
-    return;
-  }
-  if (node.nodeType === 8) {
-    yield `<!--${node.textContent}-->`;
-  }
-}
+import { PubSub } from '../core/PubSub.js';
+import { extensions } from '../core/extensions.js';
+import { collectAuthoredText, resolveAuthoredText } from './authoredText.js';
+import { fixParser } from './parserFixes.js';
+import { serialize } from './serialize.js';
 
 export class SSR {
 
   static #doc = null;
   static #win = null;
+  /** @type {Set<any> | null} Components created by the current render */
+  static #owners = null;
 
   /**
    * Initialize the SSR environment using linkedom.
@@ -358,6 +69,8 @@ export class SSR {
         }
       });
     }
+
+    fixParser(document);
 
     // Polyfill CSSStyleSheet for linkedom:
     if (!window.CSSStyleSheet || !('replaceSync' in (window.CSSStyleSheet?.prototype || {}))) {
@@ -416,6 +129,12 @@ export class SSR {
     globalThis.NodeFilter = nodeFilter;
     globalThis.MutationObserver = mutationObserver;
 
+    extensions.set('ssr', {
+      beforeInit: (owner) => {
+        SSR.#owners?.add(owner);
+      },
+    });
+
     return { document, window };
   }
 
@@ -433,8 +152,61 @@ export class SSR {
     delete globalThis.NodeFilter;
     delete globalThis.MutationObserver;
     delete globalThis.CSSStyleSheet;
+    extensions.delete('ssr');
     SSR.#doc = null;
     SSR.#win = null;
+  }
+
+  /**
+   * Render synchronously, then remove everything that belongs to this page: its nodes, its components and the
+   * contexts they registered. The next page, and any render that starts between two streamed chunks, begins clean.
+   * @param {(body: any) => { nodes?: Iterable<Node>, authoredText?: Map<Node, string> }} mount Adds the page to the
+   * document. Without `nodes`, everything that appeared in the body is a part of the page.
+   * @param {{ nonce?: string }} options
+   * @returns {string[]} HTML chunks
+   */
+  static #render(mount, options) {
+    let body = SSR.#doc.body;
+    let contexts = new Set(PubSub.globalStore.keys());
+    let existingNodes = new Set(body.childNodes);
+    let getNewNodes = () => [...body.childNodes].filter((node) => !existingNodes.has(node));
+    let owners = SSR.#owners = new Set();
+    try {
+      let page = mount(body);
+      return serialize(page.nodes || getNewNodes(), {
+        nonce: options.nonce,
+        authoredText: page.authoredText,
+      });
+    } finally {
+      SSR.#owners = null;
+      getNewNodes().forEach((node) => node.remove());
+      [...owners].reverse().forEach((owner) => owner.destroy());
+      for (let name of PubSub.globalStore.keys()) {
+        if (!contexts.has(name)) {
+          PubSub.deleteCtx(name);
+        }
+      }
+    }
+  }
+
+  /**
+   * @param {string} tagName
+   * @param {Object<string, string>} attrs
+   * @param {{ nonce?: string }} options
+   * @returns {string[]} HTML chunks
+   */
+  static #renderComponent(tagName, attrs, options) {
+    return SSR.#render((body) => {
+      let el = SSR.#doc.createElement(tagName);
+      for (let [key, val] of Object.entries(attrs)) {
+        el.setAttribute(key, String(val));
+      }
+      body.appendChild(el);
+      // isVirtual replaces the element with its template fragment:
+      return el.isVirtual ? {} : {
+        nodes: [el],
+      };
+    }, options);
   }
 
   /**
@@ -465,16 +237,23 @@ export class SSR {
     if (autoInited) {
       await SSR.init();
     }
-    SSR.#doc.body.innerHTML = html;
-    let emittedStyles = new Set();
-    let result = '';
-    for (let child of SSR.#doc.body.childNodes) {
-      result += serializeNode(child, emittedStyles, options.nonce);
+    try {
+      let chunks = SSR.#render((body) => {
+        let page = SSR.#doc.createElement('div');
+        page.innerHTML = html;
+        let authoredText = collectAuthoredText(page);
+        body.replaceChildren(...page.childNodes);
+        resolveAuthoredText(authoredText);
+        return {
+          authoredText,
+        };
+      }, options);
+      return doctype + chunks.join('');
+    } finally {
+      if (autoInited) {
+        SSR.destroy();
+      }
     }
-    if (autoInited) {
-      SSR.destroy();
-    }
-    return doctype + result;
   }
 
   /**
@@ -490,24 +269,7 @@ export class SSR {
     if (!SSR.#doc) {
       throw new Error('[Symbiote SSR] Call SSR.init() before renderToString()');
     }
-    let el = SSR.#doc.createElement(tagName);
-    for (let [key, val] of Object.entries(attrs)) {
-      el.setAttribute(key, String(val));
-    }
-    SSR.#doc.body.appendChild(el);
-    let html;
-    // isVirtual replaces the element with its template fragment:
-    if (/** @type {any} */ (el).isVirtual) {
-      let emittedStyles = new Set();
-      html = '';
-      for (let child of SSR.#doc.body.childNodes) {
-        html += serializeNode(child, emittedStyles, options.nonce);
-      }
-    } else {
-      html = serializeElement(el, new Set(), options.nonce);
-      el.remove();
-    }
-    return html;
+    return SSR.#renderComponent(tagName, attrs, options).join('');
   }
 
   /**
@@ -523,21 +285,7 @@ export class SSR {
     if (!SSR.#doc) {
       throw new Error('[Symbiote SSR] Call SSR.init() before renderToStream()');
     }
-    let el = SSR.#doc.createElement(tagName);
-    for (let [key, val] of Object.entries(attrs)) {
-      el.setAttribute(key, String(val));
-    }
-    SSR.#doc.body.appendChild(el);
-    // isVirtual replaces the element with its template fragment:
-    if (/** @type {any} */ (el).isVirtual) {
-      let emittedStyles = new Set();
-      for (let child of SSR.#doc.body.childNodes) {
-        yield* streamNode(child, emittedStyles, options.nonce);
-      }
-    } else {
-      yield* streamElement(el, new Set(), options.nonce);
-      el.remove();
-    }
+    yield* SSR.#renderComponent(tagName, attrs, options);
   }
 }
 

@@ -1,5 +1,6 @@
 export const extensions: Map<string, Extension>;
 export type Extension = {
+    beforeInit?: (owner: any) => void;
     beforeRender?: (owner: any) => void;
     syncOwner?: (owner: any) => void;
     disconnectOwner?: (owner: any) => void;
