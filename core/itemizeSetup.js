@@ -88,16 +88,28 @@ export function setupItemize(fr, fnCtx, handler) {
           itemClass.reg(ssrTag);
         }
       } else {
-        itemClass = class extends fnCtx.Symbiote {
-          constructor() {
-            super();
-            if (!itemTag) {
-              this.style.display = 'contents';
+        let template = selected?.innerHTML ?? (el.querySelector('template')?.innerHTML || el.innerHTML);
+        let createClass = () => {
+          let newClass = class extends fnCtx.Symbiote {
+            constructor() {
+              super();
+              if (!itemTag) {
+                this.style.display = 'contents';
+              }
             }
-          }
+          };
+          newClass.template = template;
+          return newClass;
         };
-        itemClass.template = selected?.innerHTML ?? (el.querySelector('template')?.innerHTML || el.innerHTML);
-        itemClass.reg(itemTag);
+        if (!itemTag) {
+          for (let extension of extensions.values()) {
+            itemClass ??= extension.itemClass?.(fnCtx.Symbiote, template, createClass);
+          }
+        }
+        if (!itemClass) {
+          itemClass = createClass();
+          itemClass.reg(itemTag);
+        }
       }
     }
     if (!clientSSR) {

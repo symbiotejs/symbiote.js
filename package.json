@@ -226,6 +226,10 @@
       "types": "./types/utils/setNestedProp.d.ts",
       "default": "./utils/setNestedProp.js"
     },
+    "./node/ItemClassPool.js": {
+      "types": "./types/node/ItemClassPool.d.ts",
+      "default": "./node/ItemClassPool.js"
+    },
     "./node/SSR.js": {
       "types": "./types/node/SSR.d.ts",
       "default": "./node/SSR.js"

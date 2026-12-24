@@ -9,6 +9,7 @@
  * @property {(owner: any, prop: string, key: string, el: Element) => void} [binding]
  * @property {(value: any, owner: any, prop: string) => any} [bindingValue]
  * @property {(owner: any) => boolean} [preserveBindings]
+ * @property {(base: any, template: string, create: () => any) => any} [itemClass] Supply a registered class for the items of an inline list template.
  * @property {(item: any) => void} [itemChanged] A connected list element now represents another item.
  * @property {(ctx: any, uid: string | Symbol) => void} [contextRegistered]
  * @property {(ctx: any, uid: string | Symbol) => void} [contextDeleted]
