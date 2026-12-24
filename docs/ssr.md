@@ -90,6 +90,20 @@ http.createServer(async (req, res) => {
 }).listen(3000);
 ```
 
+The component is rendered completely before the first chunk, so streams for different visitors do not mix.
+
+## Data of a page
+
+Each `processHtml`, `renderToString` and `renderToStream` call starts clean. When the HTML is ready, the components of the page are destroyed and the contexts that they registered are removed, so the next visitor cannot see them.
+
+- `destroyCallback()` runs on the server too. Use it to stop timers and close connections. Errors in it are ignored, as in `renderCallback()`.
+- Contexts that existed before the render stay. Register data for all pages, such as translations, at module level and not in a component callback:
+
+```js
+// l10n.js
+PubSub.registerCtx({ users: 'Users' }, 'L10N');
+```
+
 ## API reference
 
 | Method | Description |
@@ -153,6 +167,8 @@ Shadow components produce Declarative Shadow DOM markup with styles inlined:
 ## Escaping
 
 Text and attribute values are escaped in the output, so bound data stays data after the browser parses the page. The content of `script` and `style` elements is written as is, because browsers do not decode entities in it. Do not put untrusted text there, see [Security](./security.md).
+
+Text such as `{{name}}` in bound data is not read as a binding, on the server or on the client. The server adds the `skip-text-nodes` attribute to elements with such text, so hydration leaves it unchanged. Tokens that you write in the page markup inside a component are resolved.
 
 ## Client-side hydration
 

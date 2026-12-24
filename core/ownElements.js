@@ -20,7 +20,8 @@ export function ownElements(fr, selector) {
 }
 
 /**
- * Check if a node belongs to `root` and not to a nested custom element.
+ * Check if a node belongs to `root` and not to a nested custom element or <template>.
+ * In browsers, the content of <template> is a separate fragment. In linkedom, it is among the child nodes.
  * @param {Node} node
  * @param {Element | DocumentFragment} root
  * @returns {boolean}
@@ -28,6 +29,7 @@ export function ownElements(fr, selector) {
 export function isOwnNode(node, root) {
   let parent = node.parentElement;
   while (parent && parent !== root) {
+    if (parent.localName === 'template') return false;
     if (parent.localName?.includes('-') && parent.getAttribute('process-inner-html') !== 'false') return false;
     parent = parent.parentElement;
   }

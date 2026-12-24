@@ -270,7 +270,9 @@ export class Symbiote extends HTMLElement {
 
   /** @returns {PubSub} */
   get sharedCtx() {
-    return PubSub.getCtx(this.ctxName, false) || PubSub.registerCtx({}, this.ctxName);
+    // A late write of a destroyed component must not bring the context back:
+    return PubSub.getCtx(this.ctxName, false)
+      || (this.#destroyed ? new PubSub({}) : PubSub.registerCtx({}, this.ctxName));
   }
 
   /**
@@ -516,6 +518,9 @@ export class Symbiote extends HTMLElement {
     }
     this.#destroyed = false;
     if (!this.connectedOnce) {
+      for (let extension of extensions.values()) {
+        extension.beforeInit?.(this);
+      }
       let ctxNameAttrVal = this.getAttribute(DICT.CTX_NAME_ATTR)?.trim();
       if (ctxNameAttrVal) {
         this.style.setProperty(DICT.CSS_CTX_PROP, `'${ctxNameAttrVal}'`);
@@ -646,7 +651,11 @@ export class Symbiote extends HTMLElement {
     }
     this.#destroyed = true;
     window.clearTimeout(this.#destroyTimeout);
-    this.destroyCallback();
+    try {
+      this.destroyCallback();
+    } catch (e) {
+      if (!globalThis.__SYMBIOTE_SSR) throw e;
+    }
     this.attributeMutationObserver?.disconnect();
     for (let sub of this.allSubs) {
       sub.remove();
