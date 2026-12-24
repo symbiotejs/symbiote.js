@@ -625,5 +625,54 @@ describe('SSR.processHtml', async () => {
     assert.ok(result.includes('&lt;my-tag&gt;'), `Expected escaped tag in streamed output: ${result}`);
     assert.ok(!result.includes('<my-tag>hello</my-tag>'), `Must NOT contain real tags: ${result}`);
   });
-});
 
+  it('should escape attribute values', async () => {
+    let input = '<p title="&quot; onclick=&quot;run()&quot; &amp; &lt;b&gt;">Text</p>';
+    assert.equal(await SSR.processHtml(input), input);
+  });
+
+  it('should escape bound attribute values in both output modes', async () => {
+    const { default: Symbiote, html } = await import('../../core/Symbiote.js');
+
+    class AttrEsc extends Symbiote {
+      init$ = { label: '"><img src=x onerror=run()>' };
+    }
+    AttrEsc.template = html`<b ${{'@title': 'label'}}></b>`;
+    AttrEsc.reg('attr-esc');
+
+    let attrs = { note: '{"title":"Q & A"}' };
+    let result = SSR.renderToString('attr-esc', attrs);
+    let streamed = '';
+    for await (let chunk of SSR.renderToStream('attr-esc', attrs)) {
+      streamed += chunk;
+    }
+    assert.ok(result.includes('note="{&quot;title&quot;:&quot;Q &amp; A&quot;}"'), result);
+    assert.ok(result.includes('title="&quot;&gt;&lt;img src=x onerror=run()&gt;"'), result);
+    assert.equal(streamed, result);
+  });
+
+  it('should keep the text of scripts and styles unchanged', async () => {
+    const { default: Symbiote } = await import('../../core/Symbiote.js');
+    class RawText extends Symbiote {}
+    RawText.reg('raw-text');
+
+    let content = '<script type="application/json">{"title":"Q & A <b>"}</script>'
+      + '<script>if (a < b && c > d) run();</script>'
+      + '<style>nav > a { color: red; }</style>';
+    assert.equal(await SSR.processHtml(content), content);
+    assert.equal(await SSR.processHtml(`<raw-text>${content}</raw-text>`), `<raw-text>${content}</raw-text>`);
+  });
+
+  it('should not let a bound value close a style element', async () => {
+    const { default: Symbiote, html } = await import('../../core/Symbiote.js');
+
+    class StyleEnd extends Symbiote {
+      init$ = { styles: 'a > b {} </STYLE><img src=x>' };
+    }
+    StyleEnd.template = html`<style ${{textContent: 'styles'}}></style>`;
+    StyleEnd.reg('style-end');
+
+    let result = SSR.renderToString('style-end');
+    assert.ok(result.includes('a > b {} <\\/STYLE><img src=x></style>'), result);
+  });
+});
