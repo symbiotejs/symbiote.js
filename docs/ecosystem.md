@@ -96,12 +96,12 @@ You can use simple relative paths for your modules or [import maps](https://deve
 [JSDA-Kit](https://github.com/rnd-pro/jsda-kit) is a natural companion to Symbiote.js — a single zero-configuration tool that completes the stack with everything you need for production: server, SSG, bundling and minification, automatic import maps, and more.
 
 - Natively integrates Symbiote.js and all its features including SSR.
-- Follows the [JSDA](https://github.com/rnd-pro/jsda) (JavaScript Distributed Assets) approach — the same ESM modules serve as both runtime code and static asset generators. 
+- Follows the [JSDA](https://github.com/rnd-pro/jsda) (JavaScript Driven Assets) approach — the same ESM modules serve as both runtime code and static asset generators. 
 
-One install, one command — and you're running:
+Start a project in an empty folder:
 ```shell
-npm install jsda-kit
-npx jsda init
+npx jsda-kit scaffold
+npm install
 npx jsda serve
 ```
 

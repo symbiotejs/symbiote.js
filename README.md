@@ -7,173 +7,208 @@
 
 <img src="https://rnd-pro.com/svg/symbiote/index.svg" width="200" alt="Symbiote.js">
 
-Symbiote.js is a lightweight, standards-first UI library built on Web Components. It extends Custom Elements with reactive data bindings, portable HTML templates, app-wide state, routing, and SSR. It works directly with browser APIs and updates bound DOM properties without virtual DOM reconciliation or excess repainting. The library has zero runtime dependencies and needs neither a compiler nor a build step. A bundler remains optional, though it is recommended for production performance.
+**UI templates that are just HTML with names in it. Any stack can produce them, and the component brings them to life.**
 
-## Why Symbiote.js?
+Symbiote.js is a UI library built on Web Components. It adds reactive state, shared data contexts, lists, routing and server rendering to standard Custom Elements, and has no dependencies.
 
-**Runtime Agnostic Templates (RAT)** are the main reason. A Symbiote.js template is an HTML string that describes markup and named bindings. It is independent of a component instance, render function, runtime, and templating tool. You can define, customize, compose, render, and reuse it at any point in the application lifecycle, on the client or the server.
+## Names instead of references
 
-RAT keeps UI structure, data bindings, and actions declarative across client rendering, SSR, SSG, and hybrid rendering. Because the template remains a plain HTML string, a component can work beside other UI frameworks without converting its template to framework-specific syntax.
+This is the template of a product card:
 
-Three design choices define the library:
+```js
+// src/product-card/template.js
+import { html } from '@symbiotejs/symbiote/core/html.js';
 
-1. Runtime Agnostic Templates keep representation separate from component logic and make templates portable across runtimes and rendering strategies.
-2. Direct DOM extension keeps components as real Custom Elements that standard browser APIs can inspect and control.
-3. App-wide state connects components without prop drilling. Named contexts provide the data sources, while namespace bindings such as `APP/user` give templates and components explicit access to them.
+export default html`
+  <h2 ${{textContent: '@name'}}></h2>
+  <data ${{textContent: '@price'}}></data>
+  <button ${{onclick: 'addToCart'}}>Add to cart</button>
+`;
+```
 
-## What's new in v3.x?
-
-- WebMCP support exposes live Symbiote UI actions as browser-native tools for agents, with public discovery and invocation APIs for application adapters. See the [WebMCP docs](https://github.com/symbiotejs/symbiote.js/blob/main/docs/webmcp.md).
-- Server-side rendering uses `SSR.processHtml()` for complete HTML or `SSR.renderToStream()` for streamed chunks. On the client, `ssrMode` attaches bindings to existing DOM without rendering it again.
-- The `isoMode` flag lets one component work in SSR and client-only scenarios without environment-specific component logic. It hydrates server-rendered content when present and otherwise renders the template from scratch.
-- Computed properties provide reactive derived state with microtask batching.
-- The optional `AppRouter` module supports path parameters, route guards, and lazy loading.
-- The `animateOut(el)` helper provides CSS-driven exit transitions and integrates with the Itemize API.
-- `Symbiote.devMode` enables verbose warnings. Import `devMessages.js` for full, human-readable messages.
-- `ssrMode` hydrates both Light DOM and Declarative Shadow DOM.
-- Binding keys absent from `init$` fall back to the component's own class properties and methods.
-- The `lazyMode` flag defers component initialization and rendering until it enters the viewport. The `lazy` attribute provides the same behavior for `itemize` containers with large data sets.
-
-## Quick start
-
-Run this example directly in a browser without installing the package:
+The `html` helper returns a string. Print it in Node.js, and you see plain HTML:
 
 ```html
+<h2 bind="textContent:@name;"></h2>
+<data bind="textContent:@price;"></data>
+<button bind="onclick:addToCart;">Add to cart</button>
+```
+
+In JSX, `onClick={addToCart}` is a reference to a live function, and a function can't travel inside HTML. Here the handler is a name. A name is text, so it goes wherever the markup goes. We call this Runtime Agnostic Templates, or RAT.
+
+The component gives the names their meaning:
+
+```js
+// src/product-card/logic.js
+import Symbiote from '@symbiotejs/symbiote';
+import template from './template.js';
+
+class ProductCard extends Symbiote {
+  isoMode = true;
+
+  addToCart() {
+    console.log('Added:', this.$['@name']);
+  }
+}
+
+ProductCard.template = template;
+ProductCard.reg('product-card');
+```
+
+`addToCart` is a method of the class, and `@name` is an attribute of the tag:
+
+```html
+<product-card name="Mechanical Keyboard" price="129.00"></product-card>
+```
+
+Attributes that only the template mentions are read once, at the start. Declare them in the class, for example `init$ = {'@price': ''}`, and the card follows their changes.
+
+## One component, any stack
+
+With `isoMode`, the component first looks at what is already inside its tag. If it finds markup there, it connects to it by the names. If the tag is empty, without even a line break inside, it renders its own template.
+
+So the markup can come from a server that knows nothing about JavaScript. This is a Django template, and PHP or Rails can print the same HTML:
+
+```django
+{% for product in products %}
+<product-card name="{{ product.name }}" price="{{ product.price }}">
+  <h2 bind="textContent: @name">{{ product.name }}</h2>
+  <data bind="textContent: @price">{{ product.price }}</data>
+  <button bind="onclick: addToCart">Add to cart</button>
+</product-card>
+{% endfor %}
+```
+
+It can also be a part of a React component:
+
+```jsx
+export function Catalog({ products }) {
+  return products.map((item) => (
+    <product-card key={item.name} name={item.name} price={item.price}>
+      <h2 bind="textContent: @name">{item.name}</h2>
+      <data bind="textContent: @price">{item.price}</data>
+      <button bind="onclick: addToCart">Add to cart</button>
+    </product-card>
+  ));
+}
+```
+
+The class is the same in both cases. The markup can also differ from the component's own template: change the tags, their order or the text on the button, and the names still connect.
+
+## Try it
+
+Save this as an `.html` file and open it in a browser:
+
+```html
+<!DOCTYPE html>
 <script type="module">
   import Symbiote, { html } from 'https://esm.run/@symbiotejs/symbiote';
 
-  class MyCounter extends Symbiote {
-    count = 0;
-    increment() {
-      this.$.count++;
+  class ProductCard extends Symbiote {
+    isoMode = true;
+
+    addToCart() {
+      alert(`Added: ${this.$['@name']}`);
     }
   }
 
-  MyCounter.template = html`
-    <h2>{{count}}</h2>
-    <button ${{onclick: 'increment'}}>Click me!</button>
+  ProductCard.template = html`
+    <h2 ${{textContent: '@name'}}></h2>
+    <data ${{textContent: '@price'}}></data>
+    <button ${{onclick: 'addToCart'}}>Add to cart</button>
   `;
 
-  MyCounter.reg('my-counter');
+  ProductCard.reg('product-card');
 </script>
 
-<my-counter></my-counter>
+<!-- Rendered in the browser, from the template of the component -->
+<product-card name="Mechanical Keyboard" price="129.00"></product-card>
+
+<!-- Ready HTML with its own layout, connected by the names -->
+<product-card name="Trackball" price="89.00">
+  <h3 bind="textContent: @name">Trackball</h3>
+  <a href="#" bind="onclick: addToCart">Buy for 89.00</a>
+</product-card>
 ```
 
-For npm-based projects:
+In an npm project:
 
 ```bash
-npm i @symbiotejs/symbiote
+npm install @symbiotejs/symbiote
 ```
 
-```js
-import Symbiote, { html, css } from '@symbiotejs/symbiote';
-```
+There are more examples, all of them editable, in the [live examples](https://rnd-pro.com/symbiote/3x/examples/).
 
-## Use with coding agents
+## Pages and server rendering
 
-Install the [Symbiote.js skill](./skills/symbiote/SKILL.md) from your project directory:
+A template that is a string and a module that exports a string are the same thing. [JSDA-Kit](https://github.com/rnd-pro/jsda-kit), our companion tool, is built on this: it turns such modules into pages. It builds a static site or serves pages on request, renders the components on the server and bundles the scripts for the browser, all from the same template file.
+
+Start a project with both in an empty folder:
 
 ```bash
-npx skills add symbiotejs/symbiote.js --skill symbiote
+npx jsda-kit scaffold
+npm install
+npx jsda serve
 ```
 
-The [skills CLI](https://skills.sh/docs/cli) lets you choose your coding agent. Add `--global` to install across projects. The skill covers templates, state bindings, contexts, SSR, WebMCP, and security boundaries, with links to the detailed documentation.
+The article [RAT + JSDA](https://rnd-pro.com/pulse/rat-plus-jsda/) explains how the two ideas work together. If you have your own Node.js server, use the [SSR module](./docs/ssr.md) of Symbiote.js directly.
 
-## HTML-only applications
+## Where a name can lead
 
-**Build a working app in HTML, without writing application JavaScript.** The [HTML-app foundation](./html-app/README.md) lets a form create records, checkboxes update them, and filtered lists react immediately. Navigation, reusable views and browser saving can live in the markup too. You can also [define your own custom elements entirely in HTML](./html-app/README.md#reusable-component-declarations), including their data, templates and declarative actions.
+One character in front of a name tells the template where to look:
 
-Compose applications from [portable HTML chunks](./html-app/README.md#html-fragments), combining imported sections, reusable templates and custom elements in the layout you need. Bind the same chunk to different data contexts and reuse it across views.
+- `quantity`: the component's own state
+- `@name`: an HTML attribute of the component
+- `+total`: a computed value
+- `^onAdd`: the nearest ancestor that declares it
+- `*files`: components with the same `ctx` attribute share it
+- `APP/user`: a named context, available from anywhere
+- `--label`: a CSS custom property
 
-Mix those chunks with Markdown in a host that preserves embedded HTML, keeping explanations and interactive controls in one document. Reusing declarative actions instead of generating event handlers and state-management boilerplate can reduce AI output token consumption.
+So a component gets its data from the place where it stands. Move a tag into another parent, and `^onAdd` calls the handler of that parent. See [Context](./docs/context.md).
 
-Load one module, declare your data as JSON, and connect your controls with Symbiote bindings. You can build an interactive tool on a static server, then connect JSON endpoints when it needs shared data. HTML-app is an optional entry that works alongside ordinary Symbiote components; the library core stays independent.
-
-Start with the [compact Todo](./html-app/examples/todo-ref.html), explore the [feature guide](./html-app/examples/full-app.html), or see [how HTML-app compares with htmx](./docs/html-app-vs-htmx.md).
-
-## Core concepts
-
-### Runtime Agnostic Templates (RAT)
-
-A template is a plain HTML string that describes markup and named bindings. It does not run inside a component instance or close over `this`; Symbiote.js resolves the component and data context when the template is rendered or hydrated. Templates can be tested, moved between files, and reused across browser and server environments.
+### State
 
 ```js
-// Separate file: my-component.template.js
-import { html } from '@symbiotejs/symbiote';
+class CartLine extends Symbiote {
+  init$ = {
+    price: 129,
+    quantity: 1,
+    '+total': () => this.$.price * this.$.quantity,
+  };
 
-export default html`
-  <h1>{{title}}</h1>
-  <button ${{onclick: 'doSomething'}}>Go</button>
-`;
-```
-
-The `html` function supports two interpolation modes:
-
-- An object creates a reactive binding: `${{onclick: 'handler'}}`
-- A string or number uses native concatenation: `${pageTitle}`
-
-### Reactive state
-
-```js
-class TodoItem extends Symbiote {
-  text = '';
-  done = false;
-  toggle() {
-    this.$.done = !this.$.done;
+  addOne() {
+    this.$.quantity++;
   }
 }
 
-TodoItem.template = html`
-  <span ${{onclick: 'toggle'}}>{{text}}</span>
+CartLine.template = html`
+  <p>{{quantity}} x {{price}} = {{+total}}</p>
+  <button ${{onclick: 'addOne'}}>One more</button>
 `;
+
+CartLine.reg('cart-line');
 ```
 
-State changes update bound DOM properties synchronously, without a virtual DOM or scheduler. Because components are real DOM elements, their state is also accessible through standard APIs:
+A change in the state updates the bound DOM properties directly, without a virtual DOM. The component is a real DOM element, so any other code on the page can work with its state too:
 
 ```js
-document.querySelector('my-counter').$.count = 42;
+document.querySelector('cart-line').$.quantity = 3;
 ```
 
-Any host application can control a Symbiote.js widget or microfrontend through the DOM API. It does not need a framework adapter.
+`{{quantity}}` is a short form for text. In components that are rendered on the server, use `${{textContent: 'quantity'}}`: it stays in the HTML, and the browser can find it. See [Properties](./docs/properties.md) and [Templates](./docs/templates.md).
 
-### Bind an object to child state
+### Lists
 
-Bind a parent state object to a child's `$` property to pass several values together:
-
-```js
-class ProfileCard extends Symbiote {
-  init$ = { name: '', role: 'Reader' };
-}
-ProfileCard.template = html`
-  <strong ${{textContent: 'name'}}></strong>
-  <span ${{textContent: 'role'}}></span>
-`;
-ProfileCard.reg('profile-card');
-
-class ProfilePanel extends Symbiote {
-  init$ = { profile: { name: 'Alex' } };
-}
-ProfilePanel.template = html`
-  <profile-card ${{$: 'profile'}}></profile-card>
-`;
-ProfilePanel.reg('profile-panel');
-
-const panel = document.createElement('profile-panel');
-document.body.append(panel); // Child displays Alex / Reader.
-panel.$.profile = { role: 'Editor' }; // Child now displays Alex / Editor.
-```
-
-The `$` setter merges supplied keys, registers new ones, and keeps omitted values and the existing state proxy. You can also assign `card.$ = { name: 'Sam' }` directly. This is a shallow merge with notifications for every supplied key, including unchanged primitives. Child edits do not publish back to the parent. See [state merging](./docs/properties.md#merging-state) for details.
-
-### Itemize (dynamic reactive lists)
-
-Render lists from data arrays or objects with efficient updates:
 ```js
 class TaskList extends Symbiote {
   tasks = [
-    { name: 'Buy groceries' },
-    { name: 'Write docs' },
+    {
+      name: 'Buy groceries',
+    },
+    {
+      name: 'Write docs',
+    },
   ];
 }
 
@@ -184,158 +219,168 @@ TaskList.template = html`
     </template>
   </ul>
 `;
+
+TaskList.reg('task-list');
 ```
 
-### Pop-up binding (`^`)
+An item can be a component of its own. With the `lazy` attribute, a long list renders only the items on the screen. See [List rendering](./docs/list-rendering.md).
 
-In a nested component template, the `^` prefix walks up the DOM tree and finds the nearest ancestor with the requested property in its data context (`init$` or `add$()`):
+### Shared context
+
+Radio buttons with the same `name` work as a group. Components with the same `ctx` do too:
 
 ```html
-<!-- Text binding to parent property: -->
-<div>{{^parentTitle}}</div>
-
-<!-- Handler binding to parent method: -->
-<button ${{onclick: '^parentHandler'}}>Click</button>
+<upload-button ctx="gallery"></upload-button>
+<upload-list ctx="gallery"></upload-list>
 ```
 
-### Namespace bindings and named contexts
+```js
+class UploadButton extends Symbiote {
+  init$ = {
+    '*files': [],
+  };
 
-A named context is an app-wide data source. A namespace binding such as `APP/user` gives components and templates explicit access to that source without prop drilling:
+  addFile(file) {
+    this.$['*files'] = [...this.$['*files'], file];
+  }
+}
+
+class UploadList extends Symbiote {
+  init$ = {
+    '*files': [],
+  };
+}
+
+UploadList.template = html`
+  <ul itemize="*files">
+    <template>
+      <li>{{name}}</li>
+    </template>
+  </ul>
+`;
+```
+
+The two components don't know about each other, and they need no common parent and no store.
+
+### Named contexts
+
+A named context is app state that any component and any template can use:
 
 ```js
 import { PubSub, html } from '@symbiotejs/symbiote';
 
-PubSub.registerCtx({
+let app = PubSub.registerCtx({
   user: 'Alex',
-  theme: 'dark',
 }, 'APP');
 
-// Any component can read/write:
-this.$['APP/user'] = 'New name';
+let greeting = html`<p>Hello, {{APP/user}}!</p>`;
 
-// Any template can use property directly:
-let template = html`<h2>{{APP/user}}</h2>`;
+app.pub('user', 'Sam');
 ```
 
-### Shared context (`*`)
+Localization works in the same way: a translated string is one more name, for example `L10N/addToCart`.
 
-Shared contexts follow the same idea as the native HTML `name` attribute used to group radio buttons. The `ctx` attribute assigns components to a shared data context, and components with the same value can use the same `*`-prefixed properties:
+### Styles
 
-```html
-<upload-btn ctx="gallery"></upload-btn>
-<file-list  ctx="gallery"></file-list>
-<status-bar ctx="gallery"></status-bar>
-```
+Components use the regular CSS of the page. Shadow DOM is optional:
 
 ```js
-class UploadBtn extends Symbiote {
-  init$ = { '*files': [] }
-
-  onUpload() {
-    this.$['*files'] = [...this.$['*files'], newFile];
-  }
-}
-
-class FileList extends Symbiote {
-  init$ = { '*files': [] }
-}
-
-class StatusBar extends Symbiote {
-  init$ = { '*files': [] }
-}
-```
-
-All three components access the same `*files` state. Setting `ctx="gallery"` in HTML and using `*`-prefixed properties removes the need for a parent coordinator, prop drilling, or global store boilerplate. This allows markup to describe complex relationships between reusable components that do not need direct knowledge of one another.
-
-### Application routing
-
-```js
-// Import optional module:
-import { AppRouter } from '@symbiotejs/symbiote/core/AppRouter.js';
-
-AppRouter.initRoutingCtx('R', {
-  home:    { pattern: '/' },
-  profile: { pattern: '/user/:id' },
-  about:   { pattern: '/about', lazyComponent: () => import('./about.js') },
-});
-```
-
-### CSS styling
-
-Shadow DOM is optional in Symbiote.js. Use it when a component needs isolation; otherwise, let the component participate in the page's regular styling.
-
-Light DOM components use regular CSS:
-
-```js
-MyComponent.rootStyles = css`
-  my-component {
+CartLine.rootStyles = css`
+  cart-line {
     display: flex;
     gap: 1rem;
 
-    & button { color: var(--accent); }
+    & button {
+      color: var(--accent);
+    }
   }
 `;
 ```
 
-Symbiote.js applies this style to the nearest containing shadow root, when one exists, or to the document.
+Use `shadowStyles` instead of `rootStyles` to isolate a component. See [Styling](./docs/styling.md).
 
-Use Shadow DOM for opt-in isolation:
-
-```js
-class Isolated extends Symbiote {}
-
-Isolated.shadowStyles = css`
-  :host { display: block; }
-  ::slotted(*) { margin: 0; }
-`;
-```
-
-Native CSS features remain available. CSS variables cross shadow boundaries, `::part()` exposes selected internals, and modern nesting, `@layer`, and `@container` work without framework abstractions. Light DOM and Shadow DOM components can coexist in the same application.
-
-### CSS data
-
-Components can read CSS custom property values to initiate reactive state:
-
-```css
-my-widget {
-  --label: 'Click me';
-}
-```
+### Routing
 
 ```js
-class MyWidget extends Symbiote {...}
+import { AppRouter } from '@symbiotejs/symbiote/core/AppRouter.js';
 
-MyWidget.template = html`
-  <span>{{--label}}</span>
-`;
+AppRouter.initRoutingCtx('R', {
+  home: {
+    pattern: '/',
+    default: true,
+  },
+  profile: {
+    pattern: '/user/:id',
+  },
+  about: {
+    pattern: '/about',
+    load: () => import('./about.js'),
+  },
+});
 ```
+
+The current route is a named context, so a template can use `R/route`. See [Routing](./docs/routing.md).
+
+## What else is inside
+
+- [Server rendering and hydration](./docs/ssr.md), with or without Shadow DOM, as complete HTML or as a stream.
+- [Object bindings](./docs/properties.md#merging-state) that pass several values to a child component at once.
+- [Lazy mode](./docs/flags.md#lazymode): components start when they enter the viewport.
+- [Exit animations](./docs/animations.md) made with CSS transitions.
+- [Types](./docs/typescript.md) for JavaScript and TypeScript, including the bindings in templates.
+- [Dev mode](./docs/dev-mode.md) with detailed warnings.
+- [WebMCP](./docs/webmcp.md): the buttons and fields of your interface become tools for AI agents in the browser. Experimental.
+
+## Apps without application JavaScript
+
+The optional [HTML-app](./html-app/README.md) module goes one step further. State, forms, lists, conditions and navigation are described in HTML:
+
+```html
+<script type="module" src="https://esm.run/@symbiotejs/symbiote/html-app"></script>
+
+<sym-context ctx="TRIP">
+  <script type="application/json">
+    {"city": "Lisbon", "showNotes": false}
+  </script>
+  <label>City <input bind="value: city; oninput: [pub-to]city"></label>
+  <h2>Weekend in {{city}}</h2>
+  <button bind="onclick: [toggle]showNotes">Notes</button>
+  <sym-conditional when="TRIP/showNotes">
+    <p>Book the tram tour.</p>
+  </sym-conditional>
+</sym-context>
+```
+
+Any server can send such a view, and an AI agent can write it. Start with the [small Todo app](./html-app/examples/todo-ref.html) or the [full example](./html-app/examples/full-app.html), or read [how HTML-app compares with htmx](./docs/html-app-vs-htmx.md).
 
 ## Best for
 
-- Complex widgets embedded in any host application
-- Low-code, HTML-based interfaces with declarative bindings for UI, data, and actions
-- Microfrontends built from standard Custom Elements without framework coupling
-- Reusable component libraries for React, Vue, Angular, or plain HTML
-- SSR applications that need lightweight server rendering without framework lock-in
-- Framework-agnostic solutions that reuse one codebase across contexts
-- Agent-facing web applications that expose state and actions through WebMCP
+- Widgets and microfrontends that have to live inside somebody else's page
+- Component libraries that work in React, Vue, Angular and plain HTML
+- Sites and apps with server rendering
+- Interfaces that come as HTML from a CMS, a backend or an AI agent
 
-## Docs and examples
+## Use with coding agents
 
-- [Documentation](https://github.com/symbiotejs/symbiote.js/blob/main/docs/README.md)
-- [Live examples](https://rnd-pro.com/symbiote/3x/examples/): interactive code playground
-- [Symbiote.js Labs](https://github.com/rnd-pro/sym-labs): small browser applications with no build step, built with Symbiote.js and its HTML-app foundation
-- [JSDA-Kit](https://github.com/rnd-pro/jsda-kit): companion tooling for the server, SSG, bundling, import maps, and native Symbiote.js SSR integration
-- [Agent skill](./skills/symbiote/SKILL.md): focused implementation guidance for coding agents
+Install the [Symbiote.js skill](./skills/symbiote/SKILL.md) in your project directory:
 
-## Related articles
+```bash
+npx skills add symbiotejs/symbiote.js --skill symbiote
+```
 
-- [Symbiote.js: superpowers for Web Components](https://dev.to/foxeyes/symbiotejs-superpowers-for-web-components-1gid)
-- [Symbiote.js: v3 highlights](https://dev.to/foxeyes/symbiotejs-v3-web-components-with-ssr-in-6kb-10n6)
+The [skills CLI](https://skills.sh/docs/cli) lets you choose your coding agent. Add `--global` to install the skill for all projects.
+
+## Learn more
+
+- [Documentation](./docs/README.md)
+- [Live examples](https://rnd-pro.com/symbiote/3x/examples/)
+- [JSDA-Kit](https://github.com/rnd-pro/jsda-kit): static sites, server and bundling for Symbiote.js
+- [Symbiote.js Labs](https://github.com/rnd-pro/sym-labs): small browser apps
 - [Symbiote.js vs Lit](https://dev.to/foxeyes/lit-vs-symbiotejs-22gj)
-- [JSDA Stack - A Revolutionary Simple Approach to Build Modern Web](https://dev.to/foxeyes/jsda-kit-a-revolutionary-simple-approach-to-build-modern-web-1dip)
+- [Symbiote.js: v3 highlights](https://dev.to/foxeyes/symbiotejs-v3-web-components-with-ssr-in-6kb-10n6)
+- [Symbiote.js: superpowers for Web Components](https://dev.to/foxeyes/symbiotejs-superpowers-for-web-components-1gid)
 
-Questions and proposals are welcome in [Symbiote Discussions](https://github.com/symbiotejs/symbiote.js/discussions).
+Questions and ideas are welcome in [Discussions](https://github.com/symbiotejs/symbiote.js/discussions).
 
 ---
 
